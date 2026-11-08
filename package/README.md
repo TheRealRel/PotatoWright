@@ -38,6 +38,8 @@ They're decoration: nothing can be built on them except the hangings below, and 
 
 ![Lanterns and a brazier on a black metal chain at night: Deep North, hooded and Dvergr lanterns, then the brazier](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/hang-night.jpg)
 
+![Pennant bunting in many colours, with Elder Futhark runes](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/bunting.jpg)
+
 | Piece | What it is | Cost |
 |---|---|---|
 | Hanging lantern: Dvergr | The Dvergr lantern on a short chain, lit like the game's | 1 Bronze, 2 Resin, at a forge |
