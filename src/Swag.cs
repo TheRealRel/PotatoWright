@@ -531,6 +531,10 @@ namespace PotatoWright
                     }
                 }
             }
+            Side(new Vector3(w, 0f, z0), new Vector3(w, 0f, z1), 0f);
+            Side(new Vector3(w, 0f, z1), new Vector3(-w, 0f, z1), lb);
+            Side(new Vector3(-w, 0f, z1), new Vector3(-w, 0f, z0), lb + 2f * w);
+            Side(new Vector3(-w, 0f, z0), new Vector3(w, 0f, z0), 2f * lb + 2f * w);
             foreach (float y in new[] { h, 0f })
             {
                 int i = v.Count;
