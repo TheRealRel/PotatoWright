@@ -1321,6 +1321,36 @@ namespace PotatoWright
 
         private static Vector3 s_lastSnap;
 
+        // Lintel ends go to the middle of a Valgrind pillar's top wherever the pillar is aimed at (its top, its face or
+        // its side), so a lintel always sits square on its pillars (the user, 2026-12-06: "Snapping still is an issue").
+        // Shift (the game's no-snap key) keeps the free aim.
+        private static Vector3 PillarSnap(Player player, Vector3 placed)
+        {
+            if (ZInput.GetButton("AltPlace") || ZInput.GetButton("JoyAltPlace") || GameCamera.instance == null)
+            {
+                return placed;
+            }
+            Transform cam = GameCamera.instance.transform;
+            if (!Physics.Raycast(cam.position, cam.forward, out RaycastHit hit, 50f, player.m_placeRayMask))
+            {
+                return placed;
+            }
+            Piece piece = hit.collider.GetComponentInParent<Piece>();
+            if (piece == null || !piece.name.StartsWith(PortcullisPiece.PillarName))
+            {
+                return placed;
+            }
+            Vector3 top = piece.transform.position + piece.transform.up * PortcullisPiece.PillarH;
+            if (top != s_lastPillar)
+            {
+                s_lastPillar = top;
+                Plugin.Debug("Lintel snap: pillar " + piece.name + " top " + top.ToString("F2") + " (aim hit " + hit.point.ToString("F2") + ")");
+            }
+            return top;
+        }
+
+        private static Vector3 s_lastPillar;
+
         private static void Consider(Vector3 candidate, Vector3 aim, ref Vector3 best, ref float bestDistance)
         {
             float d = Vector3.Distance(candidate, aim);
@@ -1350,6 +1380,10 @@ namespace PotatoWright
             if (swag.m_kind == SwagPieces.Bridge && ghost.activeSelf)
             {
                 ghost.transform.position = BridgeSnap(__instance, ghost.transform.position);
+            }
+            if (swag.m_kind == SwagPieces.Lintel && ghost.activeSelf)
+            {
+                ghost.transform.position = PillarSnap(__instance, ghost.transform.position);
             }
             if (!s_hasFirst || !ghost.activeSelf)
             {
