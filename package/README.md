@@ -1,4 +1,4 @@
-Building pieces for Valheim that the game doesn't have: wooden mannequins to dress in your armor, in every stance and emote; ropes and chains to hang between any two points; lanterns, a brazier, herbs and bunting to hang on them; and scaffolding to climb. More will join over time, all built from the hammer.
+New building pieces for Valheim, all from the hammer: wooden mannequins to dress in your armor, in every stance and emote; ropes and chains to hang between any two points, with lanterns, a brazier, herbs and bunting to hang on them; scaffolding to climb; Valgrind, a portcullis as wide as you like; a rope bridge; and Bifröst standing stones that carry you across your lands.
 
 ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-stance-ask-warrior.png) ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-stance-embla-wave.png) ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-stance-ask-sitting.png) ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-stance-embla-hips.png)
 
@@ -61,13 +61,37 @@ A frame falls when what it stands on is removed and nothing else holds it. A fra
 
 ![The bottom frame of a stair removed: the frame above it falls, and the frame on long legs stays up with every step above it](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/scaffold-collapse.gif)
 
+**Valgrind** is a portcullis, named for the barred gate before Valhalla. It's built from three pieces at a stonecutter, snapped together, so a gateway can be as wide as you need:
+
+| Piece | What it is | Cost |
+|---|---|---|
+| Valgrind pillar | A stone pillar with a lever in its slit | 12 Stone |
+| Valgrind lintel | A 1 m stone block that sits on the pillars and spans the gate; the raised gate hides inside | 4 Stone |
+| Valgrind portcullis | A 2 m section of oak and iron gate; sections snap side by side for 2, 4, 6 m and more | 6 Fine Wood, 3 Iron |
+
+Press E on the gate or pull a pillar's lever, and the whole row rises slowly into the lintel, or drops shut. Everyone sees it move, and it stays as you left it. Ward rules apply.
+
+**Gjallarbrú** is a rope bridge, named for the bridge on the road to Hel. Place it like a rope: click the first end, roll the mouse wheel to set the sag, then click the second end, up to 32 m. You get plank decking on two foot ropes, with hand ropes on both sides to keep you from walking off. It costs 24 Wood and 8 Leather Scraps at a workbench, and falls, dropping its materials, if either end loses what it rests on.
+
+**The Bifröst Stone and the Bautasteinn** are standing stones that join into a travel network, so one hub can replace a whole row of portals. Build one Bifröst Stone, then a Bautasteinn wherever you go: each one joins the nearest Bifröst Stone within 200 m. Their carvings glow, drifting slowly through the colours of the rainbow.
+
+![A Bifröst Stone with its glowing knotwork ring and hole, and a Bautasteinn with its glowing spiral, at night](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/stones.jpg)
+
+- On a Bautasteinn, tap E to go to its Bifröst Stone. Hold E on either stone (or tap E on the Bifröst Stone) for the network list, and pick a stone to go there.
+- Shift + E names a stone, like tagging a portal.
+- Nearby, you step across in a flash of small rainbow sparks; further away it's the game's own teleport.
+- By default you can carry ore and metal through the stones. The game's other portal rules still apply: the world's no-portals setting, and bosses.
+- Bifröst Stone: 20 Stone, 10 Greydwarf Eyes, 2 Surtling Cores. Bautasteinn: 8 Stone, 2 Greydwarf Eyes. Both at a workbench.
+
 Hangings and scaffolding work on ships with Build On Ship too.
 
-The one setting is for the server owner, in Configuration Manager (the server's value goes to everyone):
+The settings are for the server owner, in Configuration Manager (the server's value goes to everyone):
 
 | Setting | Default | What it does |
 |---|---|---|
 | Ropes and chains: longest | Off | Ropes and chains reach 64 m instead of 48 m. 64 m is the longest that still shows for every player at either end, whatever their simulation distance. |
+| Stones: reach | 200 | How far (in metres, 20 to 500) a Bautasteinn may stand from its Bifröst Stone. |
+| Stones: carry anything | On | Players may travel by the stones carrying ore and other items that portals refuse. |
 
 Everyone needs the mod, the server included, because the pieces are part of your world. Dedicated servers load it too. It's part of the PotatoServer pack for the Potato Server.
 
