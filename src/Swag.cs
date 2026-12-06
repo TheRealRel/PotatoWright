@@ -500,19 +500,37 @@ namespace PotatoWright
             List<Vector3> v = new List<Vector3>();
             List<Vector2> uv = new List<Vector2>();
             List<int> tri = new List<int>();
-            // A side seen from outside: bottom left a, bottom right b; s0 = its start along the round.
+            // A side seen from outside: bottom left a, bottom right b; s0 = its start along the round. A grid every 4 cm
+            // pushed in by the strip's relief (valgrind_beam_h: the stones' faces stand out, their joints sink up to 6 cm),
+            // flat at the side's edges so the sides, top and underside close.
+            float[,] relief = LintelRelief();
             void Side(Vector3 a, Vector3 b, float s0)
             {
-                int i = v.Count;
-                float s1 = s0 + Vector3.Distance(a, b);
-                v.Add(a); v.Add(b); v.Add(b + Vector3.up * h); v.Add(a + Vector3.up * h);
-                uv.Add(new Vector2(s0 * k, 0f)); uv.Add(new Vector2(s1 * k, 0f)); uv.Add(new Vector2(s1 * k, Front)); uv.Add(new Vector2(s0 * k, Front));
-                tri.AddRange(new[] { i, i + 3, i + 2, i, i + 2, i + 1 });
+                float len = Vector3.Distance(a, b);
+                Vector3 along = (b - a) / len, inward = Vector3.Cross(along, Vector3.up).normalized;
+                int nu = Mathf.Max(2, Mathf.CeilToInt(len / 0.04f)), nv = Mathf.CeilToInt(h / 0.04f);
+                int i0 = v.Count;
+                for (int j = 0; j <= nv; j++)
+                {
+                    float y = h * j / nv;
+                    for (int i = 0; i <= nu; i++)
+                    {
+                        float x = len * i / nu, u = (s0 + x) * k;
+                        float edge = Mathf.Clamp01(Mathf.Min(Mathf.Min(x, len - x), Mathf.Min(y, h - y)) / 0.06f);
+                        float depth = relief == null ? 0f : Relief(relief, u, y / h) * edge * (2f - edge);
+                        v.Add(a + along * x + Vector3.up * y + inward * depth);
+                        uv.Add(new Vector2(u, Front * y / h));
+                    }
+                }
+                for (int j = 0; j < nv; j++)
+                {
+                    for (int i = 0; i < nu; i++)
+                    {
+                        int q = i0 + j * (nu + 1) + i;
+                        tri.AddRange(new[] { q, q + nu + 1, q + nu + 2, q, q + nu + 2, q + 1 });
+                    }
+                }
             }
-            Side(new Vector3(w, 0f, z0), new Vector3(w, 0f, z1), 0f);
-            Side(new Vector3(w, 0f, z1), new Vector3(-w, 0f, z1), lb);
-            Side(new Vector3(-w, 0f, z1), new Vector3(-w, 0f, z0), lb + 2f * w);
-            Side(new Vector3(-w, 0f, z0), new Vector3(w, 0f, z0), 2f * lb + 2f * w);
             foreach (float y in new[] { h, 0f })
             {
                 int i = v.Count;
@@ -521,7 +539,7 @@ namespace PotatoWright
                 if (y > 0f) tri.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
                 else tri.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
             }
-            Mesh mesh = new Mesh { name = "valgrind_lintel_" + length.ToString("0.00") };
+            Mesh mesh = new Mesh { name = "valgrind_lintel_" + length.ToString("0.00"), indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
             mesh.SetTriangles(tri, 0);
@@ -543,6 +561,45 @@ namespace PotatoWright
                 box.center = new Vector3(0f, h / 2f, (z0 + z1) / 2f);
                 box.size = new Vector3(2f * w, h, lb);
             }
+        }
+
+        private static float[,] s_relief;
+        private static bool s_reliefRead;
+
+        // valgrind_beam_h.bytes: width, height (int32), then a byte per texel, how deep the surface sinks (0.25 mm steps);
+        // row 0 is the strip's top.
+        private static float[,] LintelRelief()
+        {
+            if (s_reliefRead) return s_relief;
+            s_reliefRead = true;
+            string path = System.IO.Path.Combine(Assets.Dir, "valgrind_beam_h.bytes");
+            if (!System.IO.File.Exists(path))
+            {
+                Plugin.Log.LogWarning("Missing " + path);
+                return null;
+            }
+            byte[] b = System.IO.File.ReadAllBytes(path);
+            int w = System.BitConverter.ToInt32(b, 0), hh = System.BitConverter.ToInt32(b, 4);
+            if (w <= 0 || hh <= 0 || b.Length < 8 + w * hh) return null;
+            s_relief = new float[hh, w];
+            for (int r = 0; r < hh; r++)
+            for (int c = 0; c < w; c++)
+            {
+                s_relief[r, c] = b[8 + r * w + c] / 4000f;
+            }
+            return s_relief;
+        }
+
+        // Depth at strip position u (wraps every strip) and height t (0 bottom .. 1 top), bilinear.
+        private static float Relief(float[,] map, float u, float t)
+        {
+            int rows = map.GetLength(0), cols = map.GetLength(1);
+            float fx = (u - Mathf.Floor(u)) * cols - 0.5f, fy = (1f - t) * (rows - 1);
+            int x0 = Mathf.FloorToInt(fx), y0 = Mathf.Clamp(Mathf.FloorToInt(fy), 0, rows - 2);
+            float ax = fx - x0, ay = Mathf.Clamp01(fy - y0);
+            int xa = ((x0 % cols) + cols) % cols, xb = (xa + 1) % cols;
+            float top = Mathf.Lerp(map[y0, xa], map[y0, xb], ax), bottom = Mathf.Lerp(map[y0 + 1, xa], map[y0 + 1, xb], ax);
+            return Mathf.Lerp(top, bottom, ay);
         }
 
         // The preview turns red when it can't be placed. The game's highlight (MaterialMan) only colours mesh renderers it
