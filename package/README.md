@@ -61,15 +61,17 @@ A frame falls when what it stands on is removed and nothing else holds it. A fra
 
 ![The bottom frame of a stair removed: the frame above it falls, and the frame on long legs stays up with every step above it](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/scaffold-collapse.gif)
 
-**Valgrind** is a portcullis, named for the barred gate before Valhalla. It's built from three pieces at a stonecutter, snapped together, so a gateway can be as wide as you need:
+**Valgrind** is a portcullis, named for the barred gate before Valhalla. It's built from three pieces at a stonecutter, so a gateway can be as wide as you need:
 
 | Piece | What it is | Cost |
 |---|---|---|
 | Valgrind pillar | A stone pillar with a lever in its slit | 12 Stone |
-| Valgrind lintel | A 1 m stone block that sits on the pillars and spans the gate; the raised gate hides inside | 4 Stone |
+| Valgrind lintel | One stone lintel from pillar to pillar, up to 12 m: click the top of one pillar, then the other. The raised gate hides inside | 16 Stone |
 | Valgrind portcullis | A 2 m section of oak and iron gate; sections snap side by side for 2, 4, 6 m and more | 6 Fine Wood, 3 Iron |
 
 Press E on the gate or pull a pillar's lever, and the whole row rises slowly into the lintel, or drops shut. Everyone sees it move, and it stays as you left it. Ward rules apply.
+
+![A Valgrind portcullis in the rain: its lever is pulled, the gate rises into the lintel, then drops shut again](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/valgrind-gate.gif)
 
 **Gjallarbrú** is a rope bridge, named for the bridge on the road to Hel. Place it like a rope: click the first end, roll the mouse wheel to set the sag, then click the second end, up to 32 m. You get plank decking on two foot ropes, with hand ropes on both sides to keep you from walking off. It costs 24 Wood and 8 Leather Scraps at a workbench, and falls, dropping its materials, if either end loses what it rests on.
 

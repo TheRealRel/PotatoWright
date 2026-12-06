@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.2.0
-- New: Valgrind, a portcullis built from pillars, lintels and 2 m gate sections, as wide as you like. E or a pillar's lever raises or drops the whole row.
+- New: Valgrind, a portcullis built from pillars, a lintel placed from pillar to pillar, and 2 m gate sections, as wide as you like. E or a pillar's lever raises or drops the whole row.
 - New: Gjallarbrú, a rope bridge up to 32 m with plank decking, foot ropes and hand ropes, placed like a rope.
 - New: the Bifröst Stone and the Bautasteinn, standing stones that join into a travel network, with glowing carvings and a rainbow portal effect. Two new server settings: "Stones: reach" and "Stones: carry anything".
 
