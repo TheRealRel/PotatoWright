@@ -500,26 +500,56 @@ namespace PotatoWright
             List<Vector3> v = new List<Vector3>();
             List<Vector2> uv = new List<Vector2>();
             List<int> tri = new List<int>();
-            // A side seen from outside: bottom left a, bottom right b; s0 = its start along the round. A grid every 4 cm
-            // pushed in by the strip's relief (valgrind_beam_h: the stones' faces stand out, their joints sink up to 6 cm),
-            // flat at the side's edges so the sides, top and underside close.
+            // Every face is a grid every 4 cm. Each point of the box is then moved onto a box with rounded edges (radius
+            // EdgeR, a little uneven like the pillar's worn corners: the user, 2026-12-06: "The edges are too sharp, needs
+            // to match the pillar") and pushed in along that surface by the strip's relief (valgrind_beam_h: the stones'
+            // faces stand out, their joints sink up to 6 cm), easing out towards the edges so the faces close.
+            const float EdgeR = 0.09f, Cell = 0.04f;
             float[,] relief = LintelRelief();
-            void Side(Vector3 a, Vector3 b, float s0)
+            Vector3 lo = new Vector3(-w + EdgeR, EdgeR, z0 + EdgeR), hi = new Vector3(w - EdgeR, h - EdgeR, z1 - EdgeR);
+            Vector3 Round(Vector3 p, out Vector3 n)
             {
-                float len = Vector3.Distance(a, b);
-                Vector3 along = (b - a) / len, inward = Vector3.Cross(along, Vector3.up).normalized;
-                int nu = Mathf.Max(2, Mathf.CeilToInt(len / 0.04f)), nv = Mathf.CeilToInt(h / 0.04f);
+                Vector3 q = Vector3.Max(lo, Vector3.Min(hi, p));
+                Vector3 d = p - q;
+                n = d.sqrMagnitude > 1e-10f ? d.normalized : Vector3.up;
+                // Worn, uneven edges: the radius wanders with the place along the edge.
+                float wear = (Mathf.PerlinNoise(p.x * 3.1f + p.z * 2.3f + 11f, p.y * 2.7f + p.z * 1.3f) - 0.5f) * 0.05f;
+                float out_ = Mathf.Min(EdgeR, d.magnitude);
+                float edgeAmount = 1f - Mathf.Clamp01((d.magnitude > 1e-5f ? Mathf.Max(Mathf.Abs(d.x), Mathf.Max(Mathf.Abs(d.y), Mathf.Abs(d.z))) / d.magnitude : 1f) * 1.02f - 0.02f);
+                return q + n * (out_ - Mathf.Max(0f, wear) * Mathf.Clamp01(edgeAmount * 4f));
+            }
+            // A face seen from outside: corner a, across (right) and up vectors; uvAt gives the strip position, reliefOn
+            // whether the side relief applies (the long sides and ends, not the top and underside).
+            // The relief at a point of the box, the same from every face that point is on, so the faces close: the sides'
+            // strip at the nearest place round the outline, carried 15 cm onto the top and underside, so the stones and
+            // their joints run over the rounded edges like the pillar's.
+            float Depth(Vector3 p)
+            {
+                float dxp = w - p.x, dzp = z1 - p.z, dxn = p.x + w, dzn = p.z - z0;
+                float e = Mathf.Min(Mathf.Min(dxp, dxn), Mathf.Min(dzp, dzn)), s;
+                if (e == dxp) s = p.z - z0;
+                else if (e == dzp) s = lb + (w - p.x);
+                else if (e == dxn) s = lb + 2f * w + (z1 - p.z);
+                else s = 2f * lb + 2f * w + (p.x + w);
+                float f = Mathf.Clamp01(1f - Mathf.Max(0f, e) / 0.15f);
+                return Relief(relief, s * k, Mathf.Clamp01(p.y / h)) * f * f * (3f - 2f * f);
+            }
+            void Face(Vector3 a, Vector3 right, Vector3 up, System.Func<float, float, Vector2> uvAt, bool reliefOn)
+            {
+                float lu = right.magnitude, lv = up.magnitude;
+                int nu = Mathf.Max(2, Mathf.CeilToInt(lu / Cell)), nv = Mathf.Max(2, Mathf.CeilToInt(lv / Cell));
                 int i0 = v.Count;
                 for (int j = 0; j <= nv; j++)
                 {
-                    float y = h * j / nv;
                     for (int i = 0; i <= nu; i++)
                     {
-                        float x = len * i / nu, u = (s0 + x) * k;
-                        float edge = Mathf.Clamp01(Mathf.Min(Mathf.Min(x, len - x), Mathf.Min(y, h - y)) / 0.06f);
-                        float depth = relief == null ? 0f : Relief(relief, u, y / h) * edge * (2f - edge);
-                        v.Add(a + along * x + Vector3.up * y + inward * depth);
-                        uv.Add(new Vector2(u, Front * y / h));
+                        float x = lu * i / nu, y = lv * j / nv;
+                        Vector2 t = uvAt(x, y);
+                        Vector3 box = a + right * ((float)i / nu) + up * ((float)j / nv);
+                        Vector3 p = Round(box, out Vector3 n);
+                        if (relief != null) p -= n * Depth(box);
+                        v.Add(p);
+                        uv.Add(t);
                     }
                 }
                 for (int j = 0; j < nv; j++)
@@ -531,18 +561,15 @@ namespace PotatoWright
                     }
                 }
             }
+            // The four sides, once round the beam (u continues across the corners), then the top and the underside.
+            void Side(Vector3 a, Vector3 b, float s0) => Face(a, b - a, Vector3.up * h, (x, y) => new Vector2((s0 + x) * k, Front * y / h), true);
             Side(new Vector3(w, 0f, z0), new Vector3(w, 0f, z1), 0f);
             Side(new Vector3(w, 0f, z1), new Vector3(-w, 0f, z1), lb);
             Side(new Vector3(-w, 0f, z1), new Vector3(-w, 0f, z0), lb + 2f * w);
             Side(new Vector3(-w, 0f, z0), new Vector3(w, 0f, z0), 2f * lb + 2f * w);
-            foreach (float y in new[] { h, 0f })
-            {
-                int i = v.Count;
-                v.Add(new Vector3(-w, y, z0)); v.Add(new Vector3(-w, y, z1)); v.Add(new Vector3(w, y, z1)); v.Add(new Vector3(w, y, z0));
-                uv.Add(new Vector2(z0 / Strip, Front)); uv.Add(new Vector2(z1 / Strip, Front)); uv.Add(new Vector2(z1 / Strip, 1f)); uv.Add(new Vector2(z0 / Strip, 1f));
-                if (y > 0f) tri.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
-                else tri.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
-            }
+            // Top (seen from above, right = +x, up = +z) and underside (right = -x), so both face outward.
+            Face(new Vector3(-w, h, z0), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, lb), (x, y) => new Vector2((z0 + y) / Strip, Front + (1f - Front) * x / (2f * w)), false);
+            Face(new Vector3(w, 0f, z0), new Vector3(-2f * w, 0f, 0f), new Vector3(0f, 0f, lb), (x, y) => new Vector2((z0 + y) / Strip, 1f - (1f - Front) * x / (2f * w)), false);
             Mesh mesh = new Mesh { name = "valgrind_lintel_" + length.ToString("0.00"), indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
