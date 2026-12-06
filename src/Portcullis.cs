@@ -20,7 +20,7 @@ namespace PotatoWright
 {
     internal static class PortcullisPiece
     {
-        internal const string Name = "PotatoWright_Valgrind", PillarName = "PotatoWright_ValgrindPillar", LintelName = "PotatoWright_ValgrindLintel";
+        internal const string Name = "PotatoWright_Valgrind", PillarName = "PotatoWright_ValgrindPillar", LintelName = "PotatoWright_ValgrindLintel", SpanName = "PotatoWright_ValgrindSpan";
 
         // Sizes (metres) of the models. A gate section's origin is the middle of its foot, front at +z, in line with the
         // pillars' centres (they snap at the pillars' side centres).
@@ -50,6 +50,7 @@ namespace PotatoWright
         internal static void Create()
         {
             Pillar();
+            SwagPieces.ValgrindLintel();
             Lintel();
             Gate();
         }
