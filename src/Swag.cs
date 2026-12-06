@@ -38,6 +38,14 @@ namespace PotatoWright
         internal static BepInEx.Configuration.ConfigEntry<bool> Longest;
         internal static float MaxLength => (Longest != null && Longest.Value) ? LongestMax : DefaultMax;
 
+        // Gjallarbrú, the rope bridge (PotatoWright 1.2.0): a swag kind of its own, walked on. Shorter, and it sags less:
+        // a steeper deck than about 30 degrees at its ends makes the player slide (the game's slope limit).
+        internal const int Bridge = 4;
+        internal const float BridgeMax = 32f, BridgeSagMax = 0.3f, BridgeSagStart = 0.08f;
+        internal static float MaxFor(int kind) => kind == Bridge ? BridgeMax : MaxLength;
+        internal static Mesh PlankMesh;
+        internal static Material PlankWood;
+
         internal static readonly Color[] FlatTint =
         {
             Color.white,
@@ -131,6 +139,10 @@ namespace PotatoWright
                     }
                 }
             }
+            GameObject pole = PrefabManager.Instance.GetPrefab("wood_pole2");
+            Transform poleNew = pole ? pole.transform.Find("New") : null;
+            PlankMesh = poleNew ? poleNew.GetComponent<MeshFilter>()?.sharedMesh : null;
+            PlankWood = poleNew ? poleNew.GetComponent<MeshRenderer>()?.sharedMaterial : null;
             // Icons drawn in the game from the swags' own models (a coil of the rope, a short length of each chain in its own
             // metal); the borrowed item icons only if a drawing fails.
             Sprite chain = ItemIcon("Chain");
@@ -141,6 +153,32 @@ namespace PotatoWright
             Add("PotatoWright_SwagChainIron", "piece_potatowright_swag_iron", 1, true, "iron_grate", "forge", "Iron", 1, iron);
             Add("PotatoWright_SwagChainBronze", "piece_potatowright_swag_bronze", 2, true, "iron_grate", "forge", "Bronze", 1, bronze);
             Add("PotatoWright_SwagChainBlackMetal", "piece_potatowright_swag_blackmetal", 3, true, "iron_grate", "forge", "BlackMetal", 1, black);
+            // Saved in worlds: never rename.
+            Add("PotatoWright_RopeBridge", "piece_potatowright_bridge", Bridge, false, "wood_floor", "piece_workbench", "Wood", 24, null,
+                "piece_potatowright_bridge_description", "Building", new RequirementConfig("LeatherScraps", 8, 0, true));
+            BridgeIcon();
+        }
+
+        // The rope bridge's build menu icon: a short span of the bridge itself, drawn like the other pieces' icons (the
+        // user, 2026-12-04: "fix the building hammer icons").
+        private static void BridgeIcon()
+        {
+            if (GUIManager.IsHeadless()) return;
+            GameObject prefab = PrefabManager.Instance.GetPrefab("PotatoWright_RopeBridge");
+            Piece piece = prefab ? prefab.GetComponent<Piece>() : null;
+            if (piece == null) return;
+            GameObject span = new GameObject("PotatoWright_RopeBridge_iconspan");
+            try
+            {
+                Swag.BridgeLook(span, new Vector3(5f, 0f, 0f), Vector3.down, 0.12f, false);
+                Sprite icon = PieceIcons.FromRenderers("PotatoWright_RopeBridge", span, Quaternion.Euler(22f, 35f, 0f));
+                if (icon) piece.m_icon = icon;
+                Plugin.Debug("Rope bridge icon " + (bool)icon);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(span);
+            }
         }
 
         private static Sprite ItemIcon(string item)
@@ -151,16 +189,17 @@ namespace PotatoWright
             return (icons != null && icons.Length > 0) ? icons[0] : null;
         }
 
-        private static void Add(string name, string token, int kind, bool links, string baseName, string station, string item, int amount, Sprite icon)
+        private static void Add(string name, string token, int kind, bool links, string baseName, string station, string item, int amount, Sprite icon,
+            string description = "piece_potatowright_swag_description", string category = "Furniture", RequirementConfig extra = null)
         {
             CustomPiece custom = new CustomPiece(name, baseName, new PieceConfig
             {
                 Name = "$" + token,
-                Description = "$piece_potatowright_swag_description",
+                Description = "$" + description,
                 PieceTable = "Hammer",
-                Category = "Furniture",
+                Category = category,
                 CraftingStation = station,
-                Requirements = new[] { new RequirementConfig(item, amount, 0, true) },
+                Requirements = extra == null ? new[] { new RequirementConfig(item, amount, 0, true) } : new[] { new RequirementConfig(item, amount, 0, true), extra },
             });
             GameObject prefab = custom.PiecePrefab;
             if (!prefab)
@@ -197,7 +236,7 @@ namespace PotatoWright
                 wear.m_broken = null;
                 wear.m_fragmentRoots = null;
                 wear.m_autoCreateFragments = false;
-                wear.m_materialType = (kind == 0) ? WearNTear.MaterialType.Wood : WearNTear.MaterialType.Iron;
+                wear.m_materialType = (kind == 0 || kind == Bridge) ? WearNTear.MaterialType.Wood : WearNTear.MaterialType.Iron;
             }
             // The first end snaps to other pieces' snap points, as any piece does.
             GameObject snap = new GameObject("$hud_snappoint_end");
@@ -332,7 +371,14 @@ namespace PotatoWright
             // the far versions only (test-l: the full look took 6.0-6.2 ms a build for a 33 m black metal chain and 3.6 ms
             // for a 30 m rope, growing with length). Placed swags always get the full look.
             bool simple = !placed && end.magnitude > PreviewFull;
-            if (!GUIManager.IsHeadless() && simple)
+            if (m_kind == SwagPieces.Bridge)
+            {
+                if (!GUIManager.IsHeadless())
+                {
+                    BridgeLook(m_visual, end, down, sag, simple);
+                }
+            }
+            else if (!GUIManager.IsHeadless() && simple)
             {
                 if (m_kind == 0)
                 {
@@ -361,7 +407,8 @@ namespace PotatoWright
             m_invalid = false;
             if (placed)
             {
-                Colliders(m_visual, points);
+                if (m_kind == SwagPieces.Bridge) BridgeColliders(m_visual, Points(Vector3.zero, end, down, sag, Mathf.Clamp(Mathf.CeilToInt(end.magnitude * 2f), 8, 130)));
+                else Colliders(m_visual, points);
                 // A snap point at the second end too, so other swags can start from either end.
                 GameObject snap = new GameObject("$hud_snappoint_end2");
                 snap.transform.SetParent(transform, false);
@@ -756,6 +803,154 @@ namespace PotatoWright
             }
         }
 
+        // ---- Gjallarbrú, the rope bridge ----
+        // A deck of planks across the curve, two hand ropes above its edges, and a short rope from each hand rope down to
+        // the deck's edge every so often. The planks of each 8 m section are one mesh (one draw call a section).
+        // The foot ropes run under the planks this far out from the middle (just inside the plank ends).
+        internal const float FootOut = 0.64f;
+        // The corner posts: square, this thick, from this far under the deck to this far above the hand rope.
+        internal const float PostWidth = 0.14f, PostBelow = 0.35f, PostAbove = 0.15f;
+        internal const float DeckWidth = 1.4f, PlankStep = 0.32f, PlankAlong = 0.24f, PlankThick = 0.05f, RailHeight = 0.95f, HangerStep = 1.28f;
+
+        internal static void BridgeLook(GameObject parent, Vector3 end, Vector3 down, float sag, bool simple)
+        {
+            List<Vector3> curve = Points(Vector3.zero, end, down, sag, Mathf.Clamp(Mathf.CeilToInt(end.magnitude * 8f), 16, 520));
+            Vector3 flat = Vector3.ProjectOnPlane(end, Vector3.up);
+            Vector3 across = flat.sqrMagnitude > 0.0001f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right;
+            List<Vector3> stations = Resample(curve, PlankStep);
+            int sections = Mathf.Max(1, Mathf.CeilToInt(Length(curve) / SectionLength));
+            Mesh cube = SwagPieces.PlankMesh;
+            for (int c = 0; c < sections; c++)
+            {
+                GameObject section = Section(parent, c);
+                int from = Cut(stations, c, sections), to = Cut(stations, c + 1, sections);
+                if (cube)
+                {
+                    List<CombineInstance> planks = new List<CombineInstance>();
+                    for (int i = from; i < to || (c == sections - 1 && i == to); i++)
+                    {
+                        Vector3 p = stations[i];
+                        Vector3 along = (stations[Mathf.Min(i + 1, stations.Count - 1)] - stations[Mathf.Max(i - 1, 0)]).normalized;
+                        Vector3 up = Vector3.Cross(along, across).normalized;
+                        // Every plank a little different, as hand-cut planks are: a turn of up to 3 degrees and +-4 cm.
+                        float wobble = Mathf.Sin(i * 12.9898f) * 3f;
+                        float shift = Mathf.Sin(i * 78.233f) * 0.04f;
+                        Quaternion r = Quaternion.LookRotation(along, up) * Quaternion.Euler(0f, wobble, 0f);
+                        planks.Add(new CombineInstance
+                        {
+                            mesh = cube,
+                            transform = Matrix4x4.TRS(p + across * shift - up * (PlankThick / 2f), r, new Vector3(DeckWidth, PlankThick, PlankAlong)),
+                        });
+                    }
+                    Mesh deck = new Mesh { name = "potatowright_bridge_deck" };
+                    deck.CombineMeshes(planks.ToArray(), true, true);
+                    GameObject go = new GameObject("deck");
+                    go.transform.SetParent(section.transform, false);
+                    go.layer = parent.layer;
+                    go.AddComponent<MeshFilter>().sharedMesh = deck;
+                    MeshRenderer mr = go.AddComponent<MeshRenderer>();
+                    if (SwagPieces.PlankWood) mr.sharedMaterial = SwagPieces.PlankWood;
+                }
+            }
+            // A wooden post at each corner of the bridge that the hand ropes are tied to (the user, 2026-12-05: "The ends
+            // should have a wooden post"). It stands just outside the plank ends, from a little under the deck to just
+            // above the hand rope, so the rope ends inside the post.
+            if (cube)
+            {
+                List<CombineInstance> posts = new List<CombineInstance>();
+                foreach (Vector3 p in new[] { curve[0], curve[curve.Count - 1] })
+                {
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        float bottom = -PostBelow, top = RailHeight + PostAbove;
+                        Vector3 centre = p + across * side * (DeckWidth / 2f + PostWidth / 2f + 0.01f) + Vector3.up * ((bottom + top) / 2f);
+                        posts.Add(new CombineInstance
+                        {
+                            mesh = cube,
+                            // Sized from the mesh's own bounds, so the post comes out right whatever size the borrowed mesh is.
+                            transform = Matrix4x4.TRS(centre, Quaternion.LookRotation(across, Vector3.up), Vector3.one)
+                                * Matrix4x4.Scale(new Vector3(PostWidth / Mathf.Max(cube.bounds.size.x, 0.001f), (top - bottom) / Mathf.Max(cube.bounds.size.y, 0.001f), PostWidth / Mathf.Max(cube.bounds.size.z, 0.001f)))
+                                * Matrix4x4.Translate(-cube.bounds.center),
+                        });
+                    }
+                }
+                Mesh postMesh = new Mesh { name = "potatowright_bridge_posts" };
+                postMesh.CombineMeshes(posts.ToArray(), true, true);
+                GameObject postGo = new GameObject("posts");
+                postGo.transform.SetParent(parent.transform, false);
+                postGo.layer = parent.layer;
+                postGo.AddComponent<MeshFilter>().sharedMesh = postMesh;
+                MeshRenderer pr = postGo.AddComponent<MeshRenderer>();
+                if (SwagPieces.PlankWood) pr.sharedMaterial = SwagPieces.PlankWood;
+            }
+            // The hand ropes: the deck's curve raised to rail height at each edge.
+            foreach (float side in new[] { -1f, 1f })
+            {
+                List<Vector3> rail = new List<Vector3>(curve.Count);
+                foreach (Vector3 p in curve) rail.Add(p + across * side * (DeckWidth / 2f + 0.04f) + Vector3.up * RailHeight);
+                if (simple) TubeObject(parent, "rail_far", Tube(Resample(rail, FarSpacing), FarSides, false, RopeRadius * 1.3f));
+                else RopeWithPlainFar(parent, rail);
+                // The foot rope: a rope along the underside of the planks near each edge, which the planks rest on and the
+                // hangers come down to (the user, 2026-12-05: "Add another rope spanning the bottom").
+                List<Vector3> footRope = new List<Vector3>(curve.Count);
+                for (int i = 0; i < curve.Count; i++)
+                {
+                    Vector3 along = (curve[Mathf.Min(i + 1, curve.Count - 1)] - curve[Mathf.Max(i - 1, 0)]).normalized;
+                    Vector3 up = Vector3.Cross(along, across).normalized;
+                    footRope.Add(curve[i] + across * side * FootOut - up * (PlankThick + RopeRadius * 0.9f));
+                }
+                if (simple) TubeObject(parent, "foot_far", Tube(Resample(footRope, FarSpacing), FarSides, false, RopeRadius * 1.3f));
+                else RopeWithPlainFar(parent, footRope);
+                if (simple) continue;
+                // The hangers: straight ropes from the hand rope down to the deck's edge.
+                List<Vector3> feet = Resample(curve, HangerStep);
+                List<CombineInstance> hangers = new List<CombineInstance>();
+                for (int i = 0; i < feet.Count; i++)
+                {
+                    // From the hand rope down past the plank ends to the foot rope under them, so the ropes are tied
+                    // together (the user, 2026-12-05: "Rope needs connecting").
+                    Vector3 foot = feet[i] + across * side * FootOut - Vector3.up * (PlankThick + RopeRadius * 0.9f);
+                    Vector3 edge = feet[i] + across * side * (DeckWidth / 2f + RopeRadius);
+                    Vector3 top = feet[i] + across * side * (DeckWidth / 2f + 0.04f) + Vector3.up * RailHeight;
+                    hangers.Add(new CombineInstance { mesh = Tube(new List<Vector3> { foot, edge, Vector3.Lerp(edge, top, 0.5f), top }, FarSides, false, RopeRadius * 0.8f), transform = Matrix4x4.identity });
+                }
+                Mesh hangerMesh = new Mesh { name = "potatowright_bridge_hangers" };
+                hangerMesh.CombineMeshes(hangers.ToArray(), true, true);
+                TubeObject(parent, "hangers", hangerMesh);
+            }
+        }
+
+        // Walkable: boxes along the deck on the piece's own layer (solid, like a floor; the hammer aims at it). Thin boxes
+        // at rail height keep players from walking off the side.
+        private static void BridgeColliders(GameObject parent, List<Vector3> points)
+        {
+            Vector3 end = points[points.Count - 1];
+            Vector3 flat = Vector3.ProjectOnPlane(end, Vector3.up);
+            Vector3 across = flat.sqrMagnitude > 0.0001f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right;
+            int layer = parent.transform.parent != null ? parent.transform.parent.gameObject.layer : parent.layer;
+            for (int i = 1; i < points.Count; i++)
+            {
+                Vector3 a = points[i - 1], b = points[i];
+                Vector3 along = (b - a).normalized;
+                Vector3 up = Vector3.Cross(along, across).normalized;
+                GameObject box = new GameObject("deck_collider");
+                box.layer = layer;
+                box.transform.SetParent(parent.transform, false);
+                box.transform.localPosition = (a + b) / 2f - up * (PlankThick / 2f);
+                box.transform.localRotation = Quaternion.LookRotation(along, up);
+                box.AddComponent<BoxCollider>().size = new Vector3(DeckWidth, PlankThick, Vector3.Distance(a, b) + 0.02f);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    GameObject rail = new GameObject("rail_collider");
+                    rail.layer = layer;
+                    rail.transform.SetParent(parent.transform, false);
+                    rail.transform.localPosition = (a + b) / 2f + across * side * (DeckWidth / 2f + 0.04f) + Vector3.up * (RailHeight / 2f);
+                    rail.transform.localRotation = Quaternion.LookRotation(along, Vector3.up);
+                    rail.AddComponent<BoxCollider>().size = new Vector3(0.08f, RailHeight, Vector3.Distance(a, b) + 0.02f);
+                }
+            }
+        }
+
         // Owner only: both ends still touch something solid. Ends in areas not loaded yet count as held.
         private void CheckEnds()
         {
@@ -870,6 +1065,57 @@ namespace PotatoWright
             return (player != null && player.m_placementGhost != null) ? player.m_placementGhost.GetComponent<Swag>() : null;
         }
 
+        // Bridge ends snap to the middle of an edge as well as to corners (the user, 2026-12-05: "it needs to snap
+        // better"): a floor's snap points are its corners, so a bridge snapped by its middle to a corner hung half off the
+        // floor. Candidates are every snap point near the aim plus the midpoint of each pair of snap points at the same
+        // height up to 2.1 m apart (a floor's edges, and the joins of floors side by side); the one nearest the aim point
+        // within 1 m wins. Shift (the game's no-snap key) keeps the free aim.
+        private static readonly List<Piece> s_snapPieces = new List<Piece>();
+        private static readonly List<Transform> s_snapPoints = new List<Transform>();
+        private static Vector3 BridgeSnap(Player player, Vector3 placed)
+        {
+            if (ZInput.GetButton("AltPlace") || ZInput.GetButton("JoyAltPlace") || player.m_placementMarkerInstance == null || !player.m_placementMarkerInstance.activeSelf)
+            {
+                return placed;
+            }
+            Vector3 aim = player.m_placementMarkerInstance.transform.position;
+            s_snapPieces.Clear();
+            s_snapPoints.Clear();
+            // The game's own search (pieces whose colliders are within 3 m of the aim), so a big piece counts however far
+            // its origin is.
+            Piece.GetSnapPoints(aim, 3f, s_snapPoints, s_snapPieces);
+            Vector3 best = placed;
+            float bestDistance = 1f;
+            for (int i = 0; i < s_snapPoints.Count; i++)
+            {
+                Vector3 a = s_snapPoints[i].position;
+                Consider(a, aim, ref best, ref bestDistance);
+                for (int j = i + 1; j < s_snapPoints.Count; j++)
+                {
+                    Vector3 b = s_snapPoints[j].position;
+                    if (Mathf.Abs(a.y - b.y) < 0.05f && (a - b).sqrMagnitude < 2.1f * 2.1f) Consider((a + b) / 2f, aim, ref best, ref bestDistance);
+                }
+            }
+            if (best != placed && best != s_lastSnap)
+            {
+                s_lastSnap = best;
+                Plugin.Debug("Bridge snap: aim " + aim.ToString("F2") + ", game " + placed.ToString("F2") + " -> " + best.ToString("F2") + " (" + s_snapPoints.Count + " snap points near)");
+            }
+            return best;
+        }
+
+        private static Vector3 s_lastSnap;
+
+        private static void Consider(Vector3 candidate, Vector3 aim, ref Vector3 best, ref float bestDistance)
+        {
+            float d = Vector3.Distance(candidate, aim);
+            if (d < bestDistance)
+            {
+                bestDistance = d;
+                best = candidate;
+            }
+        }
+
         // Second end: the game has put the ghost at the aim point (snapped); move it to the first end, facing the second,
         // draw the swag between them, and check the first end too (ward, no-build zones) and the length.
         [HarmonyPatch(typeof(Player), "UpdatePlacementGhost")]
@@ -886,6 +1132,10 @@ namespace PotatoWright
                 return;
             }
             GameObject ghost = __instance.m_placementGhost;
+            if (swag.m_kind == SwagPieces.Bridge && ghost.activeSelf)
+            {
+                ghost.transform.position = BridgeSnap(__instance, ghost.transform.position);
+            }
             if (!s_hasFirst || !ghost.activeSelf)
             {
                 swag.Preview(new Vector3(0f, -0.3f, 0f), 0f);
@@ -917,7 +1167,7 @@ namespace PotatoWright
                 {
                     __instance.m_placementStatus = Player.PlacementStatus.PrivateZone;
                 }
-                else if (s_length > SwagPieces.MaxLength || s_length < SwagPieces.MinLength)
+                else if (s_length > SwagPieces.MaxFor(swag.m_kind) || s_length < SwagPieces.MinLength)
                 {
                     __instance.m_placementStatus = Player.PlacementStatus.Invalid;
                 }
@@ -947,7 +1197,7 @@ namespace PotatoWright
                 return;
             }
             Piece selected = __instance.InPlaceMode() ? __instance.GetSelectedPiece() : null;
-            if (selected == null || selected.name != s_firstPiece || Hud.IsPieceSelectionVisible() || Vector3.Distance(__instance.transform.position, s_first) > SwagPieces.MaxLength + 10f)
+            if (selected == null || selected.name != s_firstPiece || Hud.IsPieceSelectionVisible() || Vector3.Distance(__instance.transform.position, s_first) > SwagPieces.LongestMax + 10f)
             {
                 Cancel(__instance, true);
                 return;
@@ -963,7 +1213,8 @@ namespace PotatoWright
             if (notches != 0)
             {
                 s_wheel = 0f;
-                s_sag = Mathf.Clamp(s_sag + notches * SagStep, 0f, SagMax);
+                Swag ghostSwag = GhostSwag(__instance);
+                s_sag = Mathf.Clamp(s_sag + notches * SagStep, 0f, ghostSwag != null && ghostSwag.m_kind == SwagPieces.Bridge ? SwagPieces.BridgeSagMax : SagMax);
                 __instance.Message(MessageHud.MessageType.Center, Localization.instance.Localize("$potatowright_swag_sag") + " " + Mathf.RoundToInt(s_sag * 100f) + "%  " + s_length.ToString("0.0") + " m");
             }
         }
@@ -991,15 +1242,18 @@ namespace PotatoWright
                 s_firstLocal = s_firstOnShip ? s_firstShip.transform.InverseTransformPoint(s_first) : Vector3.zero;
                 s_firstPiece = piece.name;
                 s_wheel = 0f;
+                Swag first = piece.GetComponent<Swag>();
+                if (first.m_kind == SwagPieces.Bridge) s_sag = Mathf.Min(s_sag, SwagPieces.BridgeSagMax);
                 __instance.Message(MessageHud.MessageType.Center, "$potatowright_swag_first");
                 Plugin.Debug("Swag " + piece.name + ": first end at " + s_first + (s_firstOnShip ? " on the ship " + s_firstShip.name + " at " + s_firstLocal : ""));
                 __result = false;
                 return false;
             }
             __instance.UpdatePlacementGhost(true);
-            if (s_length > SwagPieces.MaxLength)
+            float max = SwagPieces.MaxFor(piece.GetComponent<Swag>().m_kind);
+            if (s_length > max)
             {
-                __instance.Message(MessageHud.MessageType.Center, Localization.instance.Localize("$potatowright_swag_toolong") + " " + SwagPieces.MaxLength.ToString("0") + " m");
+                __instance.Message(MessageHud.MessageType.Center, Localization.instance.Localize("$potatowright_swag_toolong") + " " + max.ToString("0") + " m");
                 __result = false;
                 return false;
             }

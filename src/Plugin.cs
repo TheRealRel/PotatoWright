@@ -18,10 +18,10 @@ namespace PotatoWright
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Minor)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Id = "potato.wright", Version = "1.1.0";
+        public const string Id = "potato.wright", Version = "1.2.0";
 
         // Test builds log what they do (Debug); releases don't.
-        internal const bool TestBuild = false;
+        internal const bool TestBuild = true;
 
         internal const string Tag = "[PotatoWright]";
 
@@ -33,9 +33,16 @@ namespace PotatoWright
             SwagPieces.Longest = Config.Bind("1 - Ropes and chains", "Ropes and chains: longest", false, new BepInEx.Configuration.ConfigDescription(
                 "Ropes and chains reach up to 64 m instead of 48 m. 64 m is the longest that still shows for every player at either end, whatever their simulation distance (the game only creates a rope while the area of its first end is loaded around the player).",
                 null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
+            Waystones.Bind(Config);
+            Assets.Dir = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Info.Location), "assets");
             AddTranslations();
             PrefabManager.OnVanillaPrefabsAvailable += AddPieces;
             new Harmony(Id).PatchAll(Assembly.GetExecutingAssembly());
+        }
+
+        private void Update()
+        {
+            WayWindow.Tick();
         }
 
         internal static void Debug(string message)
@@ -80,6 +87,22 @@ namespace PotatoWright
             catch (System.Exception e)
             {
                 Log.LogError("Hangings not added: " + e);
+            }
+            try
+            {
+                PortcullisPiece.Create();
+            }
+            catch (System.Exception e)
+            {
+                Log.LogError("Portcullis not added: " + e);
+            }
+            try
+            {
+                Waystones.Create();
+            }
+            catch (System.Exception e)
+            {
+                Log.LogError("Stones not added: " + e);
             }
         }
 
@@ -130,6 +153,30 @@ namespace PotatoWright
                 { "piece_potatowright_bunting", "Pennant bunting" },
                 { "piece_potatowright_bunting_description", "Flags along a whole rope or chain: aim at it and click. Mouse wheel: many colours, banner cloth or one colour, with or without runes. It falls when its rope or chain goes." },
                 { "potatowright_hang_aim", "Aim at a rope or chain" },
+                { "piece_potatowright_bridge", "Gjallarbrú (rope bridge)" },
+                { "piece_potatowright_bridge_description", "A plank bridge on hand ropes between two points. Click the first end, roll the mouse wheel to set the sag, then click the second end (up to 32 m). It falls if either end loses what it rests on." },
+                { "piece_potatowright_valgrind", "Valgrind (portcullis)" },
+                { "piece_potatowright_valgrind_description", "A 2 m section of oak and iron portcullis. Snap sections side by side between two Valgrind pillars for any width, under Valgrind lintels. E (here or on a pillar's lever) raises the whole row into the lintel, or drops it." },
+                { "piece_potatowright_valgrind_pillar", "Valgrind pillar" },
+                { "piece_potatowright_valgrind_pillar_description", "A stone pillar with a lever in its slit. Put one on each side of a row of Valgrind portcullis sections; its lever works the row beside it." },
+                { "piece_potatowright_valgrind_lintel", "Valgrind lintel" },
+                { "piece_potatowright_valgrind_lintel_description", "A 1 m stone section, as wide as a pillar. Snap one on each pillar and a row between them over the gate; the raised portcullis hides inside." },
+                { "potatowright_valgrind_raise", "Raise" },
+                { "potatowright_valgrind_lower", "Lower" },
+                { "potatowright_valgrind_nogate", "No portcullis next to this pillar" },
+                { "piece_potatowright_bifrost", "Bifröst Stone" },
+                { "piece_potatowright_bifrost_description", "The hub of a stone network. Every Bautasteinn within reach joins it. E: the network list; pick a stone to go there." },
+                { "piece_potatowright_bauta", "Bautasteinn" },
+                { "piece_potatowright_bauta_description", "A standing stone that joins the nearest Bifröst Stone. E: go to the Bifröst Stone. Hold E: the network list." },
+                { "potatowright_way_tohub", "Go to the Bifröst Stone" },
+                { "potatowright_way_list", "Stone network" },
+                { "potatowright_way_hold", "Hold" },
+                { "potatowright_way_name", "Name this stone" },
+                { "potatowright_way_title", "Stone network" },
+                { "potatowright_way_here", "(you are here)" },
+                { "potatowright_way_more", "more stones not shown" },
+                { "potatowright_way_nohub", "No Bifröst Stone within reach" },
+                { "potatowright_way_attached", "Can't travel while seated or holding on" },
             });
             LocalizationManager.Instance.GetLocalization().AddTranslation("English", HangPieces.LookTranslations());
         }

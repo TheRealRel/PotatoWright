@@ -76,6 +76,20 @@ namespace PotatoWright
                 icon.Apply();
                 Sprite sprite = Sprite.Create(icon, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
                 sprite.name = name + "_icon";
+                if (Plugin.TestBuild)
+                {
+                    // Test builds save each drawn icon for the mod page (BepInEx/cache/PotatoWright-icons).
+                    try
+                    {
+                        string dir = System.IO.Path.Combine(BepInEx.Paths.CachePath, "PotatoWright-icons");
+                        System.IO.Directory.CreateDirectory(dir);
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, name + ".png"), ImageConversion.EncodeToPNG(icon));
+                    }
+                    catch (Exception ex)
+                    {
+                        Plugin.Debug("Icon " + name + " not saved: " + ex.Message);
+                    }
+                }
                 return sprite;
             }
             catch (Exception ex)
