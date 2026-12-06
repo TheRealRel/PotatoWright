@@ -533,19 +533,13 @@ namespace PotatoWright
             Material m = PortcullisPiece.LintelLooks[((k % 4) + 4) % 4];
             if (m) r.sharedMaterial = m;
             // Like the game's RandomPieceRotation (black marble): one block model for every section, shown turned
-            // round, upside down and/or mirrored, picked from the section's place so neighbours rarely look alike.
+            // round (back face out) and/or mirrored, picked from the section's place so neighbours rarely look alike.
+            // Never upside down: that would move the stone courses and break the rows at every join.
             Vector3 p = transform.position;
             uint h = (uint)Mathf.RoundToInt(p.x * 2f) * 73856093u ^ (uint)Mathf.RoundToInt(p.y * 2f) * 19349663u ^ (uint)Mathf.RoundToInt(p.z * 2f) * 83492791u;
             h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-            int v = (int)(h & 7u);
-            Quaternion q = Quaternion.identity;
-            if ((v & 1) != 0) q = Quaternion.Euler(0f, 180f, 0f) * q;
-            if ((v & 2) != 0)
-            {
-                q = Quaternion.Euler(0f, 0f, 180f) * q;
-                model.localPosition += new Vector3(0f, PortcullisPiece.BlockH, 0f);
-            }
-            model.localRotation = q * model.localRotation;
+            int v = (int)(h & 5u);
+            if ((v & 1) != 0) model.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.localRotation;
             if ((v & 4) != 0)
             {
                 Vector3 s = model.localScale;
