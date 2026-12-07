@@ -24,8 +24,11 @@ namespace PotatoWright
 
         // Sizes (metres) of the models. A gate section's origin is the middle of its foot, front at +z, in line with the
         // pillars' centres (they snap at the pillars' side centres).
-        internal const float PillarW = 1f, PillarH = 3.576f, PillarD = 0.982f;
-        internal const float BlockH = 1.756f, BlockD = PillarD;
+        // Whole metres, like the game's stone (the user, 2026-12-07: the height "is off" next to stone building): the
+        // models are stretched from their own 3.576 m and 1.756 m to 4 m and 2 m.
+        internal const float PillarW = 1f, PillarH = 4f, PillarD = 1f;
+        internal const float PillarModelH = 3.576f, PillarModelD = 0.982f;
+        internal const float BlockH = 2f, BlockD = PillarD;
         internal const float SectionW = 2f, PassHeight = PillarH;
         internal const float Height = PillarH + BlockH;
         internal const float FrontFace = PillarD / 2f;
@@ -116,7 +119,8 @@ namespace PotatoWright
             Collider(body, new Vector3(0f, PillarH / 2f, 0f), new Vector3(PillarW, PillarH, PillarD));
             // A Meshy model of big rough stones (the user, 2026-12-05: the old textures were "very broken" and the game's
             // own block "terrible"; "Small brickwork won't really match"), slimmed to 9k triangles with a 2048 bake.
-            Model(body, "model", mesh, new PieceLook("valgrind_pillar", PillarTone, 0f, "ironchest", null, 0f).Material, Vector3.zero, Vector3.one);
+            Model(body, "model", mesh, new PieceLook("valgrind_pillar", PillarTone, 0f, "ironchest", null, 0f).Material, Vector3.zero,
+                new Vector3(1f, PillarH / PillarModelH, PillarD / PillarModelD));
             Box(prefab, PillarW, PillarH, PillarD, 0f);
             Snap(prefab, Vector3.zero);
             Snap(prefab, new Vector3(0f, PillarH, 0f));

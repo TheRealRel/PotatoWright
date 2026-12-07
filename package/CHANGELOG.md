@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1
+- Valgrind now fits the game's stone grid: pillars are 4 m tall and lintels 2 m, so a gateway is 6 m to the top and lines up with stone walls. The gate is 4 m tall to match. Gateways built with 1.2.0 need their lintels and gate sections placed again.
+
 ## 1.2.0
 - New: Valgrind, a portcullis built from pillars, a lintel placed from pillar to pillar, and 2 m gate sections, as wide as you like. E or a pillar's lever raises or drops the whole row.
 - New: Gjallarbrú, a rope bridge up to 32 m with plank decking, foot ropes and hand ropes, placed like a rope.
