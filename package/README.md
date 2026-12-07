@@ -61,6 +61,8 @@ A frame falls when what it stands on is removed and nothing else holds it. A fra
 
 ![The bottom frame of a stair removed: the frame above it falls, and the frame on long legs stays up with every step above it](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/scaffold-collapse.gif)
 
+![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-valgrind-1.png) ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-valgrind-2.png) ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-valgrind-3.png)
+
 **Valgrind** is a portcullis, named for the barred gate before Valhalla. It's built from three pieces at a stonecutter, so a gateway can be as wide as you need:
 
 | Piece | What it is | Cost |

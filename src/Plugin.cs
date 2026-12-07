@@ -162,8 +162,6 @@ namespace PotatoWright
                 { "piece_potatowright_valgrind_span", "Valgrind lintel" },
                 { "piece_potatowright_valgrind_span_description", "One stone lintel from pillar to pillar, any length up to 12 m. Click the top of one Valgrind pillar, then the top of the other: the raised portcullis hides inside." },
                 { "potatowright_span_first", "First end set. Click the top of the other pillar." },
-                { "piece_potatowright_valgrind_lintel", "Valgrind lintel section (old)" },
-                { "piece_potatowright_valgrind_lintel_description", "A 1 m stone section, as wide as a pillar. Snap one on each pillar and a row between them over the gate; the raised portcullis hides inside." },
                 { "potatowright_valgrind_raise", "Raise" },
                 { "potatowright_valgrind_lower", "Lower" },
                 { "potatowright_valgrind_nogate", "No portcullis next to this pillar" },

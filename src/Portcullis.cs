@@ -20,12 +20,12 @@ namespace PotatoWright
 {
     internal static class PortcullisPiece
     {
-        internal const string Name = "PotatoWright_Valgrind", PillarName = "PotatoWright_ValgrindPillar", LintelName = "PotatoWright_ValgrindLintel", SpanName = "PotatoWright_ValgrindSpan";
+        internal const string Name = "PotatoWright_Valgrind", PillarName = "PotatoWright_ValgrindPillar", SpanName = "PotatoWright_ValgrindSpan";
 
         // Sizes (metres) of the models. A gate section's origin is the middle of its foot, front at +z, in line with the
         // pillars' centres (they snap at the pillars' side centres).
         internal const float PillarW = 1f, PillarH = 3.576f, PillarD = 0.982f;
-        internal const float BlockL = 1f, BlockH = 1.756f, BlockD = PillarD;
+        internal const float BlockH = 1.756f, BlockD = PillarD;
         internal const float SectionW = 2f, PassHeight = PillarH;
         internal const float Height = PillarH + BlockH;
         internal const float FrontFace = PillarD / 2f;
@@ -45,13 +45,10 @@ namespace PotatoWright
         // stone texture times the stone materials' 0.79), so they stay as painted; the two leaves are matched to each other.
         internal const float PillarTone = 1f, BlockTone = 1f, LowTone = 0.9f, HighTone = 1.05f;
 
-        internal static readonly Material[] LintelLooks = new Material[4];
-
         internal static void Create()
         {
             Pillar();
             SwagPieces.ValgrindLintel();
-            Lintel();
             Gate();
         }
 
@@ -131,33 +128,6 @@ namespace PotatoWright
             }
             Handle(prefab);
             prefab.AddComponent<ValgrindLever>();
-            Icon(prefab);
-            PieceManager.Instance.AddPiece(custom);
-        }
-
-        // Lintel section (1 m, a pillar's width; the user: "Let's make the top more modular", "Maybe half the size"): origin at the middle of its underside; its ends snap to each other and to the pillars' top edges.
-        private static void Lintel()
-        {
-            CustomPiece custom = Start(LintelName, "piece_potatowright_valgrind_lintel", new[] { new RequirementConfig("Stone", 4, 0, true) }, out GameObject prefab);
-            if (custom == null) return;
-            Mesh mesh = Assets.LoadMesh("valgrind_block");
-            if (!mesh) return;
-            GameObject body = Body(prefab, BlockH);
-            Collider(body, new Vector3(0f, BlockH / 2f, 0f), new Vector3(BlockL, BlockH, BlockD));
-            // The lintel model (a Meshy block with flat, finished ends, so a row of them joins and ends cleanly) fitted to
-            // the section's size.
-            Vector3 size = mesh.bounds.size;
-            // Four paintings of the same stone, each the next metre of one 4 m strip: a section picks the one for its place
-            // along the row, so neighbours always continue each other's stones and the pattern repeats only every 4 m.
-            for (int k = 0; k < LintelLooks.Length; k++)
-            {
-                LintelLooks[k] = k == 0 ? new PieceLook("valgrind_block", BlockTone, 0f, "ironchest", null, 0f).Material : LintelLooks[0];
-            }
-            prefab.AddComponent<ValgrindLintel>();
-            Model(body, "model", mesh, LintelLooks[0], Vector3.zero,
-                new Vector3(BlockL / Mathf.Max(0.01f, size.x), BlockH / Mathf.Max(0.01f, size.y), BlockD / Mathf.Max(0.01f, size.z)));
-            Snap(prefab, Vector3.zero);
-            Snap(prefab, new Vector3(0f, BlockH, 0f));
             Icon(prefab);
             PieceManager.Instance.AddPiece(custom);
         }
@@ -519,33 +489,6 @@ namespace PotatoWright
         public float GetHoverOffset()
         {
             return 0f;
-        }
-    }
-
-    // A lintel section: paints itself with the strip metre for its place along the row (see Lintel()).
-    public sealed class ValgrindLintel : MonoBehaviour
-    {
-        private void Start()
-        {
-            Transform model = transform.Find("New/model");
-            MeshRenderer r = model ? model.GetComponent<MeshRenderer>() : null;
-            if (r == null) return;
-            int k = Mathf.FloorToInt(Vector3.Dot(transform.position, transform.right) + 0.25f);
-            Material m = PortcullisPiece.LintelLooks[((k % 4) + 4) % 4];
-            if (m) r.sharedMaterial = m;
-            // Like the game's RandomPieceRotation (black marble): one block model for every section, shown turned
-            // round (back face out) and/or mirrored, picked from the section's place so neighbours rarely look alike.
-            // Never upside down: that would move the stone courses and break the rows at every join.
-            Vector3 p = transform.position;
-            uint h = (uint)Mathf.RoundToInt(p.x * 2f) * 73856093u ^ (uint)Mathf.RoundToInt(p.y * 2f) * 19349663u ^ (uint)Mathf.RoundToInt(p.z * 2f) * 83492791u;
-            h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-            int v = (int)(h & 5u);
-            if ((v & 1) != 0) model.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.localRotation;
-            if ((v & 4) != 0)
-            {
-                Vector3 s = model.localScale;
-                model.localScale = new Vector3(-s.x, s.y, s.z);
-            }
         }
     }
 
