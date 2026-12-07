@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- New: Valgrind, a portcullis built from pillars, a lintel placed from pillar to pillar, and 2 m gate sections, as wide as you like. E or a pillar's lever raises or drops the whole row.
+- New: Gjallarbrú, a rope bridge up to 32 m with plank decking, foot ropes and hand ropes, placed like a rope.
+- New: the Bifröst Stone and the Bautasteinn, standing stones that join into a travel network, with glowing carvings and a rainbow portal effect. Two new server settings: "Stones: reach" and "Stones: carry anything".
+
 ## 1.1.0
 - New: scaffolding. Frames stack, step up as stairs and open into each other; the top one has a guard rail, and every third step up a stair stands on long legs. Frames fall when what holds them goes.
 - New: things to hang on ropes and chains: Dvergr, hooded and Deep North lanterns, a hanging brazier, drying herbs and pennant bunting.

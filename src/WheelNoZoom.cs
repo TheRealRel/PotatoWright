@@ -17,7 +17,7 @@ namespace PotatoWright
             {
                 return;
             }
-            if (SwagPlacing.Choosing && __instance.m_placementGhost.GetComponent<Swag>() != null)
+            if (SwagPlacing.Choosing && __instance.m_placementGhost.GetComponent<Swag>() is Swag swag && swag.m_kind != SwagPieces.Lintel)
             {
                 __result = true;
                 return;

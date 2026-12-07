@@ -38,6 +38,21 @@ namespace PotatoWright
         internal static BepInEx.Configuration.ConfigEntry<bool> Longest;
         internal static float MaxLength => (Longest != null && Longest.Value) ? LongestMax : DefaultMax;
 
+        // Gjallarbrú, the rope bridge (PotatoWright 1.2.0): a swag kind of its own, walked on. Shorter, and it sags less:
+        // a steeper deck than about 30 degrees at its ends makes the player slide (the game's slope limit).
+        internal const int Bridge = 4;
+        internal const float BridgeMax = 32f, BridgeSagMax = 0.3f, BridgeSagStart = 0.08f;
+        internal static float MaxFor(int kind) => kind == Bridge ? BridgeMax : kind == Lintel ? LintelMax : MaxLength;
+        internal static float MinFor(int kind) => kind == Lintel ? LintelMin : MinLength;
+        // The Valgrind lintel (the user, 2026-12-06: "The joints look odd. What about a drag style placement like the rope
+        // bridge?"): one solid stone beam from one pillar's top to another's, any length, no section joints. A stone
+        // piece under the game's own support rules (two pillars hold it up to about 13 m apart), so it is not Steady.
+        internal const int Lintel = 5;
+        internal const float LintelMax = 12f, LintelMin = 1f;
+        internal static Material LintelStone;
+        internal static Mesh PlankMesh;
+        internal static Material PlankWood;
+
         internal static readonly Color[] FlatTint =
         {
             Color.white,
@@ -131,6 +146,10 @@ namespace PotatoWright
                     }
                 }
             }
+            GameObject pole = PrefabManager.Instance.GetPrefab("wood_pole2");
+            Transform poleNew = pole ? pole.transform.Find("New") : null;
+            PlankMesh = poleNew ? poleNew.GetComponent<MeshFilter>()?.sharedMesh : null;
+            PlankWood = poleNew ? poleNew.GetComponent<MeshRenderer>()?.sharedMaterial : null;
             // Icons drawn in the game from the swags' own models (a coil of the rope, a short length of each chain in its own
             // metal); the borrowed item icons only if a drawing fails.
             Sprite chain = ItemIcon("Chain");
@@ -141,6 +160,55 @@ namespace PotatoWright
             Add("PotatoWright_SwagChainIron", "piece_potatowright_swag_iron", 1, true, "iron_grate", "forge", "Iron", 1, iron);
             Add("PotatoWright_SwagChainBronze", "piece_potatowright_swag_bronze", 2, true, "iron_grate", "forge", "Bronze", 1, bronze);
             Add("PotatoWright_SwagChainBlackMetal", "piece_potatowright_swag_blackmetal", 3, true, "iron_grate", "forge", "BlackMetal", 1, black);
+            // Saved in worlds: never rename.
+            Add("PotatoWright_RopeBridge", "piece_potatowright_bridge", Bridge, false, "wood_floor", "piece_workbench", "Wood", 24, null,
+                "piece_potatowright_bridge_description", "Building", new RequirementConfig("LeatherScraps", 8, 0, true));
+            BridgeIcon();
+        }
+
+        // The rope bridge's build menu icon: a short span of the bridge itself, drawn like the other pieces' icons (the
+        // user, 2026-12-04: "fix the building hammer icons").
+        private static void BridgeIcon()
+        {
+            if (GUIManager.IsHeadless()) return;
+            GameObject prefab = PrefabManager.Instance.GetPrefab("PotatoWright_RopeBridge");
+            Piece piece = prefab ? prefab.GetComponent<Piece>() : null;
+            if (piece == null) return;
+            GameObject span = new GameObject("PotatoWright_RopeBridge_iconspan");
+            try
+            {
+                Swag.BridgeLook(span, new Vector3(5f, 0f, 0f), Vector3.down, 0.12f, false);
+                Sprite icon = PieceIcons.FromRenderers("PotatoWright_RopeBridge", span, Quaternion.Euler(22f, 35f, 0f));
+                if (icon) piece.m_icon = icon;
+                Plugin.Debug("Rope bridge icon " + (bool)icon);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(span);
+            }
+        }
+
+        // Called by PortcullisPiece.Create, after the pillar. Saved in worlds: never rename.
+        internal static void ValgrindLintel()
+        {
+            LintelStone = new PieceLook("valgrind_beam", PortcullisPiece.BlockTone, 0f, "ironchest", null, 0f).Material;
+            Add(PortcullisPiece.SpanName, "piece_potatowright_valgrind_span", Lintel, false, "stone_wall_4x2", "piece_stonecutter", "Stone", 16, null,
+                "piece_potatowright_valgrind_span_description", "Building");
+            if (GUIManager.IsHeadless()) return;
+            GameObject prefab = PrefabManager.Instance.GetPrefab(PortcullisPiece.SpanName);
+            Piece piece = prefab ? prefab.GetComponent<Piece>() : null;
+            if (piece == null) return;
+            GameObject span = new GameObject(PortcullisPiece.SpanName + "_iconspan");
+            try
+            {
+                Swag.LintelLook(span, 2f, false);
+                Sprite icon = PieceIcons.FromRenderers(PortcullisPiece.SpanName, span, Quaternion.Euler(10f, 30f, 0f));
+                if (icon) piece.m_icon = icon;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(span);
+            }
         }
 
         private static Sprite ItemIcon(string item)
@@ -151,16 +219,17 @@ namespace PotatoWright
             return (icons != null && icons.Length > 0) ? icons[0] : null;
         }
 
-        private static void Add(string name, string token, int kind, bool links, string baseName, string station, string item, int amount, Sprite icon)
+        private static void Add(string name, string token, int kind, bool links, string baseName, string station, string item, int amount, Sprite icon,
+            string description = "piece_potatowright_swag_description", string category = "Furniture", RequirementConfig extra = null)
         {
             CustomPiece custom = new CustomPiece(name, baseName, new PieceConfig
             {
                 Name = "$" + token,
-                Description = "$piece_potatowright_swag_description",
+                Description = "$" + description,
                 PieceTable = "Hammer",
-                Category = "Furniture",
+                Category = category,
                 CraftingStation = station,
-                Requirements = new[] { new RequirementConfig(item, amount, 0, true) },
+                Requirements = extra == null ? new[] { new RequirementConfig(item, amount, 0, true) } : new[] { new RequirementConfig(item, amount, 0, true), extra },
             });
             GameObject prefab = custom.PiecePrefab;
             if (!prefab)
@@ -197,14 +266,20 @@ namespace PotatoWright
                 wear.m_broken = null;
                 wear.m_fragmentRoots = null;
                 wear.m_autoCreateFragments = false;
-                wear.m_materialType = (kind == 0) ? WearNTear.MaterialType.Wood : WearNTear.MaterialType.Iron;
+                wear.m_materialType = (kind == 0 || kind == Bridge) ? WearNTear.MaterialType.Wood : WearNTear.MaterialType.Iron;
+                if (kind == Lintel)
+                {
+                    wear.m_supports = true;
+                    wear.m_noSupportWear = true;
+                    wear.m_materialType = WearNTear.MaterialType.Stone;
+                }
             }
             // The first end snaps to other pieces' snap points, as any piece does.
             GameObject snap = new GameObject("$hud_snappoint_end");
             snap.transform.SetParent(prefab.transform, false);
             snap.tag = "snappoint";
             snap.SetActive(false);
-            prefab.AddComponent<Steady>();
+            if (kind != Lintel) prefab.AddComponent<Steady>();
             Swag swag = prefab.AddComponent<Swag>();
             swag.m_kind = kind;
             swag.m_links = links;
@@ -283,7 +358,7 @@ namespace PotatoWright
             {
                 Build(end, zdo.GetFloat(SagKey, 0.15f), true);
             }
-            InvokeRepeating(nameof(CheckEnds), UnityEngine.Random.Range(3f, 6f), 3f);
+            if (m_kind != SwagPieces.Lintel) InvokeRepeating(nameof(CheckEnds), UnityEngine.Random.Range(3f, 6f), 3f);
         }
 
         public void OnPlaced()
@@ -324,6 +399,11 @@ namespace PotatoWright
             {
                 m_visual.layer = gameObject.layer;
             }
+            if (m_kind == SwagPieces.Lintel)
+            {
+                BuildLintel(end.z, placed);
+                return;
+            }
             // The swag hangs along its own down: the piece is always placed upright (world up on land; the ship's up on a
             // ship, so it hangs straight for the deck however the ship rolls when it loads).
             Vector3 down = Vector3.down;
@@ -332,7 +412,14 @@ namespace PotatoWright
             // the far versions only (test-l: the full look took 6.0-6.2 ms a build for a 33 m black metal chain and 3.6 ms
             // for a 30 m rope, growing with length). Placed swags always get the full look.
             bool simple = !placed && end.magnitude > PreviewFull;
-            if (!GUIManager.IsHeadless() && simple)
+            if (m_kind == SwagPieces.Bridge)
+            {
+                if (!GUIManager.IsHeadless())
+                {
+                    BridgeLook(m_visual, end, down, sag, simple);
+                }
+            }
+            else if (!GUIManager.IsHeadless() && simple)
             {
                 if (m_kind == 0)
                 {
@@ -361,7 +448,8 @@ namespace PotatoWright
             m_invalid = false;
             if (placed)
             {
-                Colliders(m_visual, points);
+                if (m_kind == SwagPieces.Bridge) BridgeColliders(m_visual, Points(Vector3.zero, end, down, sag, Mathf.Clamp(Mathf.CeilToInt(end.magnitude * 2f), 8, 130)));
+                else Colliders(m_visual, points);
                 // A snap point at the second end too, so other swags can start from either end.
                 GameObject snap = new GameObject("$hud_snappoint_end2");
                 snap.transform.SetParent(transform, false);
@@ -369,6 +457,180 @@ namespace PotatoWright
                 snap.tag = "snappoint";
                 snap.SetActive(false);
             }
+        }
+
+        private void BuildLintel(float length, bool placed)
+        {
+            LintelLook(m_visual, length, placed);
+            m_invalid = false;
+            if (!placed) return;
+            float h = PortcullisPiece.BlockH;
+            foreach (float z in new[] { 0f, length })
+            {
+                GameObject snap = new GameObject("$hud_snappoint_top");
+                snap.transform.SetParent(transform, false);
+                snap.transform.localPosition = new Vector3(0f, h, z);
+                snap.tag = "snappoint";
+                snap.SetActive(false);
+            }
+            GameObject end2 = new GameObject("$hud_snappoint_end2");
+            end2.transform.SetParent(transform, false);
+            end2.transform.localPosition = new Vector3(0f, 0f, length);
+            end2.tag = "snappoint";
+            end2.SetActive(false);
+            if (m_wear != null)
+            {
+                // The game's support check finds the beam's colliders once; they exist only now.
+                m_wear.m_comOffset = new Vector3(0f, h / 2f, length / 2f);
+                m_wear.m_colliders = null;
+                m_wear.m_bounds = null;
+            }
+        }
+
+        // One stone beam from z = -half a pillar to length + half a pillar, wrapped in the pillar's own stone: the strip
+        // (valgrind_beam, its lower 0.639 = four courses, 3.384 m long, seamless end to end) runs once round the beam's four
+        // sides, scaled a little so a whole number of strips fits and the round closes without a seam; the top and the
+        // underside carry the pillar's top (the texture's upper part).
+        internal static void LintelLook(GameObject parent, float length, bool placed)
+        {
+            const float Front = 0.639344f, Strip = 3.384f;
+            float w = PortcullisPiece.BlockD / 2f, h = PortcullisPiece.BlockH;
+            float z0 = -PortcullisPiece.PillarW / 2f, z1 = length + PortcullisPiece.PillarW / 2f, lb = z1 - z0, per = 2f * lb + 4f * w;
+            float k = Mathf.Max(1, Mathf.RoundToInt(per / Strip)) / per;
+            List<Vector3> v = new List<Vector3>();
+            List<Vector2> uv = new List<Vector2>();
+            List<int> tri = new List<int>();
+            // Every face is a grid every 4 cm. Each point of the box is then moved onto a box with rounded edges (radius
+            // EdgeR, a little uneven like the pillar's worn corners: the user, 2026-12-06: "The edges are too sharp, needs
+            // to match the pillar") and pushed in along that surface by the strip's relief (valgrind_beam_h: the stones'
+            // faces stand out, their joints sink up to 6 cm), easing out towards the edges so the faces close.
+            const float EdgeR = 0.09f, Cell = 0.04f;
+            float[,] relief = LintelRelief();
+            Vector3 lo = new Vector3(-w + EdgeR, EdgeR, z0 + EdgeR), hi = new Vector3(w - EdgeR, h - EdgeR, z1 - EdgeR);
+            Vector3 Round(Vector3 p, out Vector3 n)
+            {
+                Vector3 q = Vector3.Max(lo, Vector3.Min(hi, p));
+                Vector3 d = p - q;
+                n = d.sqrMagnitude > 1e-10f ? d.normalized : Vector3.up;
+                // Worn, uneven edges: the radius wanders with the place along the edge.
+                float wear = (Mathf.PerlinNoise(p.x * 3.1f + p.z * 2.3f + 11f, p.y * 2.7f + p.z * 1.3f) - 0.5f) * 0.05f;
+                float out_ = Mathf.Min(EdgeR, d.magnitude);
+                float edgeAmount = 1f - Mathf.Clamp01((d.magnitude > 1e-5f ? Mathf.Max(Mathf.Abs(d.x), Mathf.Max(Mathf.Abs(d.y), Mathf.Abs(d.z))) / d.magnitude : 1f) * 1.02f - 0.02f);
+                return q + n * (out_ - Mathf.Max(0f, wear) * Mathf.Clamp01(edgeAmount * 4f));
+            }
+            // A face seen from outside: corner a, across (right) and up vectors; uvAt gives the strip position, reliefOn
+            // whether the side relief applies (the long sides and ends, not the top and underside).
+            // The relief at a point of the box, the same from every face that point is on, so the faces close: the sides'
+            // strip at the nearest place round the outline, carried 15 cm onto the top and underside, so the stones and
+            // their joints run over the rounded edges like the pillar's.
+            float Depth(Vector3 p)
+            {
+                float dxp = w - p.x, dzp = z1 - p.z, dxn = p.x + w, dzn = p.z - z0;
+                float e = Mathf.Min(Mathf.Min(dxp, dxn), Mathf.Min(dzp, dzn)), s;
+                if (e == dxp) s = p.z - z0;
+                else if (e == dzp) s = lb + (w - p.x);
+                else if (e == dxn) s = lb + 2f * w + (z1 - p.z);
+                else s = 2f * lb + 2f * w + (p.x + w);
+                float f = Mathf.Clamp01(1f - Mathf.Max(0f, e) / 0.15f);
+                return Relief(relief, s * k, Mathf.Clamp01(p.y / h)) * f * f * (3f - 2f * f);
+            }
+            void Face(Vector3 a, Vector3 right, Vector3 up, System.Func<float, float, Vector2> uvAt, bool reliefOn)
+            {
+                float lu = right.magnitude, lv = up.magnitude;
+                int nu = Mathf.Max(2, Mathf.CeilToInt(lu / Cell)), nv = Mathf.Max(2, Mathf.CeilToInt(lv / Cell));
+                int i0 = v.Count;
+                for (int j = 0; j <= nv; j++)
+                {
+                    for (int i = 0; i <= nu; i++)
+                    {
+                        float x = lu * i / nu, y = lv * j / nv;
+                        Vector2 t = uvAt(x, y);
+                        Vector3 box = a + right * ((float)i / nu) + up * ((float)j / nv);
+                        Vector3 p = Round(box, out Vector3 n);
+                        if (relief != null) p -= n * Depth(box);
+                        v.Add(p);
+                        uv.Add(t);
+                    }
+                }
+                for (int j = 0; j < nv; j++)
+                {
+                    for (int i = 0; i < nu; i++)
+                    {
+                        int q = i0 + j * (nu + 1) + i;
+                        tri.AddRange(new[] { q, q + nu + 1, q + nu + 2, q, q + nu + 2, q + 1 });
+                    }
+                }
+            }
+            // The four sides, once round the beam (u continues across the corners), then the top and the underside.
+            void Side(Vector3 a, Vector3 b, float s0) => Face(a, b - a, Vector3.up * h, (x, y) => new Vector2((s0 + x) * k, Front * y / h), true);
+            Side(new Vector3(w, 0f, z0), new Vector3(w, 0f, z1), 0f);
+            Side(new Vector3(w, 0f, z1), new Vector3(-w, 0f, z1), lb);
+            Side(new Vector3(-w, 0f, z1), new Vector3(-w, 0f, z0), lb + 2f * w);
+            Side(new Vector3(-w, 0f, z0), new Vector3(w, 0f, z0), 2f * lb + 2f * w);
+            // Top (seen from above, right = +x, up = +z) and underside (right = -x), so both face outward.
+            Face(new Vector3(-w, h, z0), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, lb), (x, y) => new Vector2((z0 + y) / Strip, Front + (1f - Front) * x / (2f * w)), false);
+            Face(new Vector3(w, 0f, z0), new Vector3(-2f * w, 0f, 0f), new Vector3(0f, 0f, lb), (x, y) => new Vector2((z0 + y) / Strip, 1f - (1f - Front) * x / (2f * w)), false);
+            Mesh mesh = new Mesh { name = "valgrind_lintel_" + length.ToString("0.00"), indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            GameObject go = new GameObject("stone");
+            go.layer = parent.layer;
+            go.transform.SetParent(parent.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
+            if (SwagPieces.LintelStone) r.sharedMaterial = SwagPieces.LintelStone;
+            if (placed)
+            {
+                GameObject c = new GameObject("collider");
+                c.layer = parent.layer;
+                c.transform.SetParent(parent.transform, false);
+                BoxCollider box = c.AddComponent<BoxCollider>();
+                box.center = new Vector3(0f, h / 2f, (z0 + z1) / 2f);
+                box.size = new Vector3(2f * w, h, lb);
+            }
+        }
+
+        private static float[,] s_relief;
+        private static bool s_reliefRead;
+
+        // valgrind_beam_h.bytes: width, height (int32), then a byte per texel, how deep the surface sinks (0.25 mm steps);
+        // row 0 is the strip's top.
+        private static float[,] LintelRelief()
+        {
+            if (s_reliefRead) return s_relief;
+            s_reliefRead = true;
+            string path = System.IO.Path.Combine(Assets.Dir, "valgrind_beam_h.bytes");
+            if (!System.IO.File.Exists(path))
+            {
+                Plugin.Log.LogWarning("Missing " + path);
+                return null;
+            }
+            byte[] b = System.IO.File.ReadAllBytes(path);
+            int w = System.BitConverter.ToInt32(b, 0), hh = System.BitConverter.ToInt32(b, 4);
+            if (w <= 0 || hh <= 0 || b.Length < 8 + w * hh) return null;
+            s_relief = new float[hh, w];
+            for (int r = 0; r < hh; r++)
+            for (int c = 0; c < w; c++)
+            {
+                s_relief[r, c] = b[8 + r * w + c] / 4000f;
+            }
+            return s_relief;
+        }
+
+        // Depth at strip position u (wraps every strip) and height t (0 bottom .. 1 top), bilinear.
+        private static float Relief(float[,] map, float u, float t)
+        {
+            int rows = map.GetLength(0), cols = map.GetLength(1);
+            float fx = (u - Mathf.Floor(u)) * cols - 0.5f, fy = (1f - t) * (rows - 1);
+            int x0 = Mathf.FloorToInt(fx), y0 = Mathf.Clamp(Mathf.FloorToInt(fy), 0, rows - 2);
+            float ax = fx - x0, ay = Mathf.Clamp01(fy - y0);
+            int xa = ((x0 % cols) + cols) % cols, xb = (xa + 1) % cols;
+            float top = Mathf.Lerp(map[y0, xa], map[y0, xb], ax), bottom = Mathf.Lerp(map[y0 + 1, xa], map[y0 + 1, xb], ax);
+            return Mathf.Lerp(top, bottom, ay);
         }
 
         // The preview turns red when it can't be placed. The game's highlight (MaterialMan) only colours mesh renderers it
@@ -756,6 +1018,154 @@ namespace PotatoWright
             }
         }
 
+        // ---- Gjallarbrú, the rope bridge ----
+        // A deck of planks across the curve, two hand ropes above its edges, and a short rope from each hand rope down to
+        // the deck's edge every so often. The planks of each 8 m section are one mesh (one draw call a section).
+        // The foot ropes run under the planks this far out from the middle (just inside the plank ends).
+        internal const float FootOut = 0.64f;
+        // The corner posts: square, this thick, from this far under the deck to this far above the hand rope.
+        internal const float PostWidth = 0.14f, PostBelow = 0.35f, PostAbove = 0.15f;
+        internal const float DeckWidth = 1.4f, PlankStep = 0.32f, PlankAlong = 0.24f, PlankThick = 0.05f, RailHeight = 0.95f, HangerStep = 1.28f;
+
+        internal static void BridgeLook(GameObject parent, Vector3 end, Vector3 down, float sag, bool simple)
+        {
+            List<Vector3> curve = Points(Vector3.zero, end, down, sag, Mathf.Clamp(Mathf.CeilToInt(end.magnitude * 8f), 16, 520));
+            Vector3 flat = Vector3.ProjectOnPlane(end, Vector3.up);
+            Vector3 across = flat.sqrMagnitude > 0.0001f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right;
+            List<Vector3> stations = Resample(curve, PlankStep);
+            int sections = Mathf.Max(1, Mathf.CeilToInt(Length(curve) / SectionLength));
+            Mesh cube = SwagPieces.PlankMesh;
+            for (int c = 0; c < sections; c++)
+            {
+                GameObject section = Section(parent, c);
+                int from = Cut(stations, c, sections), to = Cut(stations, c + 1, sections);
+                if (cube)
+                {
+                    List<CombineInstance> planks = new List<CombineInstance>();
+                    for (int i = from; i < to || (c == sections - 1 && i == to); i++)
+                    {
+                        Vector3 p = stations[i];
+                        Vector3 along = (stations[Mathf.Min(i + 1, stations.Count - 1)] - stations[Mathf.Max(i - 1, 0)]).normalized;
+                        Vector3 up = Vector3.Cross(along, across).normalized;
+                        // Every plank a little different, as hand-cut planks are: a turn of up to 3 degrees and +-4 cm.
+                        float wobble = Mathf.Sin(i * 12.9898f) * 3f;
+                        float shift = Mathf.Sin(i * 78.233f) * 0.04f;
+                        Quaternion r = Quaternion.LookRotation(along, up) * Quaternion.Euler(0f, wobble, 0f);
+                        planks.Add(new CombineInstance
+                        {
+                            mesh = cube,
+                            transform = Matrix4x4.TRS(p + across * shift - up * (PlankThick / 2f), r, new Vector3(DeckWidth, PlankThick, PlankAlong)),
+                        });
+                    }
+                    Mesh deck = new Mesh { name = "potatowright_bridge_deck" };
+                    deck.CombineMeshes(planks.ToArray(), true, true);
+                    GameObject go = new GameObject("deck");
+                    go.transform.SetParent(section.transform, false);
+                    go.layer = parent.layer;
+                    go.AddComponent<MeshFilter>().sharedMesh = deck;
+                    MeshRenderer mr = go.AddComponent<MeshRenderer>();
+                    if (SwagPieces.PlankWood) mr.sharedMaterial = SwagPieces.PlankWood;
+                }
+            }
+            // A wooden post at each corner of the bridge that the hand ropes are tied to (the user, 2026-12-05: "The ends
+            // should have a wooden post"). It stands just outside the plank ends, from a little under the deck to just
+            // above the hand rope, so the rope ends inside the post.
+            if (cube)
+            {
+                List<CombineInstance> posts = new List<CombineInstance>();
+                foreach (Vector3 p in new[] { curve[0], curve[curve.Count - 1] })
+                {
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        float bottom = -PostBelow, top = RailHeight + PostAbove;
+                        Vector3 centre = p + across * side * (DeckWidth / 2f + PostWidth / 2f + 0.01f) + Vector3.up * ((bottom + top) / 2f);
+                        posts.Add(new CombineInstance
+                        {
+                            mesh = cube,
+                            // Sized from the mesh's own bounds, so the post comes out right whatever size the borrowed mesh is.
+                            transform = Matrix4x4.TRS(centre, Quaternion.LookRotation(across, Vector3.up), Vector3.one)
+                                * Matrix4x4.Scale(new Vector3(PostWidth / Mathf.Max(cube.bounds.size.x, 0.001f), (top - bottom) / Mathf.Max(cube.bounds.size.y, 0.001f), PostWidth / Mathf.Max(cube.bounds.size.z, 0.001f)))
+                                * Matrix4x4.Translate(-cube.bounds.center),
+                        });
+                    }
+                }
+                Mesh postMesh = new Mesh { name = "potatowright_bridge_posts" };
+                postMesh.CombineMeshes(posts.ToArray(), true, true);
+                GameObject postGo = new GameObject("posts");
+                postGo.transform.SetParent(parent.transform, false);
+                postGo.layer = parent.layer;
+                postGo.AddComponent<MeshFilter>().sharedMesh = postMesh;
+                MeshRenderer pr = postGo.AddComponent<MeshRenderer>();
+                if (SwagPieces.PlankWood) pr.sharedMaterial = SwagPieces.PlankWood;
+            }
+            // The hand ropes: the deck's curve raised to rail height at each edge.
+            foreach (float side in new[] { -1f, 1f })
+            {
+                List<Vector3> rail = new List<Vector3>(curve.Count);
+                foreach (Vector3 p in curve) rail.Add(p + across * side * (DeckWidth / 2f + 0.04f) + Vector3.up * RailHeight);
+                if (simple) TubeObject(parent, "rail_far", Tube(Resample(rail, FarSpacing), FarSides, false, RopeRadius * 1.3f));
+                else RopeWithPlainFar(parent, rail);
+                // The foot rope: a rope along the underside of the planks near each edge, which the planks rest on and the
+                // hangers come down to (the user, 2026-12-05: "Add another rope spanning the bottom").
+                List<Vector3> footRope = new List<Vector3>(curve.Count);
+                for (int i = 0; i < curve.Count; i++)
+                {
+                    Vector3 along = (curve[Mathf.Min(i + 1, curve.Count - 1)] - curve[Mathf.Max(i - 1, 0)]).normalized;
+                    Vector3 up = Vector3.Cross(along, across).normalized;
+                    footRope.Add(curve[i] + across * side * FootOut - up * (PlankThick + RopeRadius * 0.9f));
+                }
+                if (simple) TubeObject(parent, "foot_far", Tube(Resample(footRope, FarSpacing), FarSides, false, RopeRadius * 1.3f));
+                else RopeWithPlainFar(parent, footRope);
+                if (simple) continue;
+                // The hangers: straight ropes from the hand rope down to the deck's edge.
+                List<Vector3> feet = Resample(curve, HangerStep);
+                List<CombineInstance> hangers = new List<CombineInstance>();
+                for (int i = 0; i < feet.Count; i++)
+                {
+                    // From the hand rope down past the plank ends to the foot rope under them, so the ropes are tied
+                    // together (the user, 2026-12-05: "Rope needs connecting").
+                    Vector3 foot = feet[i] + across * side * FootOut - Vector3.up * (PlankThick + RopeRadius * 0.9f);
+                    Vector3 edge = feet[i] + across * side * (DeckWidth / 2f + RopeRadius);
+                    Vector3 top = feet[i] + across * side * (DeckWidth / 2f + 0.04f) + Vector3.up * RailHeight;
+                    hangers.Add(new CombineInstance { mesh = Tube(new List<Vector3> { foot, edge, Vector3.Lerp(edge, top, 0.5f), top }, FarSides, false, RopeRadius * 0.8f), transform = Matrix4x4.identity });
+                }
+                Mesh hangerMesh = new Mesh { name = "potatowright_bridge_hangers" };
+                hangerMesh.CombineMeshes(hangers.ToArray(), true, true);
+                TubeObject(parent, "hangers", hangerMesh);
+            }
+        }
+
+        // Walkable: boxes along the deck on the piece's own layer (solid, like a floor; the hammer aims at it). Thin boxes
+        // at rail height keep players from walking off the side.
+        private static void BridgeColliders(GameObject parent, List<Vector3> points)
+        {
+            Vector3 end = points[points.Count - 1];
+            Vector3 flat = Vector3.ProjectOnPlane(end, Vector3.up);
+            Vector3 across = flat.sqrMagnitude > 0.0001f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right;
+            int layer = parent.transform.parent != null ? parent.transform.parent.gameObject.layer : parent.layer;
+            for (int i = 1; i < points.Count; i++)
+            {
+                Vector3 a = points[i - 1], b = points[i];
+                Vector3 along = (b - a).normalized;
+                Vector3 up = Vector3.Cross(along, across).normalized;
+                GameObject box = new GameObject("deck_collider");
+                box.layer = layer;
+                box.transform.SetParent(parent.transform, false);
+                box.transform.localPosition = (a + b) / 2f - up * (PlankThick / 2f);
+                box.transform.localRotation = Quaternion.LookRotation(along, up);
+                box.AddComponent<BoxCollider>().size = new Vector3(DeckWidth, PlankThick, Vector3.Distance(a, b) + 0.02f);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    GameObject rail = new GameObject("rail_collider");
+                    rail.layer = layer;
+                    rail.transform.SetParent(parent.transform, false);
+                    rail.transform.localPosition = (a + b) / 2f + across * side * (DeckWidth / 2f + 0.04f) + Vector3.up * (RailHeight / 2f);
+                    rail.transform.localRotation = Quaternion.LookRotation(along, Vector3.up);
+                    rail.AddComponent<BoxCollider>().size = new Vector3(0.08f, RailHeight, Vector3.Distance(a, b) + 0.02f);
+                }
+            }
+        }
+
         // Owner only: both ends still touch something solid. Ends in areas not loaded yet count as held.
         private void CheckEnds()
         {
@@ -870,6 +1280,87 @@ namespace PotatoWright
             return (player != null && player.m_placementGhost != null) ? player.m_placementGhost.GetComponent<Swag>() : null;
         }
 
+        // Bridge ends snap to the middle of an edge as well as to corners (the user, 2026-12-05: "it needs to snap
+        // better"): a floor's snap points are its corners, so a bridge snapped by its middle to a corner hung half off the
+        // floor. Candidates are every snap point near the aim plus the midpoint of each pair of snap points at the same
+        // height up to 2.1 m apart (a floor's edges, and the joins of floors side by side); the one nearest the aim point
+        // within 1 m wins. Shift (the game's no-snap key) keeps the free aim.
+        private static readonly List<Piece> s_snapPieces = new List<Piece>();
+        private static readonly List<Transform> s_snapPoints = new List<Transform>();
+        private static Vector3 BridgeSnap(Player player, Vector3 placed)
+        {
+            if (ZInput.GetButton("AltPlace") || ZInput.GetButton("JoyAltPlace") || player.m_placementMarkerInstance == null || !player.m_placementMarkerInstance.activeSelf)
+            {
+                return placed;
+            }
+            Vector3 aim = player.m_placementMarkerInstance.transform.position;
+            s_snapPieces.Clear();
+            s_snapPoints.Clear();
+            // The game's own search (pieces whose colliders are within 3 m of the aim), so a big piece counts however far
+            // its origin is.
+            Piece.GetSnapPoints(aim, 3f, s_snapPoints, s_snapPieces);
+            Vector3 best = placed;
+            float bestDistance = 1f;
+            for (int i = 0; i < s_snapPoints.Count; i++)
+            {
+                Vector3 a = s_snapPoints[i].position;
+                Consider(a, aim, ref best, ref bestDistance);
+                for (int j = i + 1; j < s_snapPoints.Count; j++)
+                {
+                    Vector3 b = s_snapPoints[j].position;
+                    if (Mathf.Abs(a.y - b.y) < 0.05f && (a - b).sqrMagnitude < 2.1f * 2.1f) Consider((a + b) / 2f, aim, ref best, ref bestDistance);
+                }
+            }
+            if (best != placed && best != s_lastSnap)
+            {
+                s_lastSnap = best;
+                Plugin.Debug("Bridge snap: aim " + aim.ToString("F2") + ", game " + placed.ToString("F2") + " -> " + best.ToString("F2") + " (" + s_snapPoints.Count + " snap points near)");
+            }
+            return best;
+        }
+
+        private static Vector3 s_lastSnap;
+
+        // Lintel ends go to the middle of a Valgrind pillar's top wherever the pillar is aimed at (its top, its face or
+        // its side), so a lintel always sits square on its pillars (the user, 2026-12-06: "Snapping still is an issue").
+        // Shift (the game's no-snap key) keeps the free aim.
+        private static Vector3 PillarSnap(Player player, Vector3 placed)
+        {
+            if (ZInput.GetButton("AltPlace") || ZInput.GetButton("JoyAltPlace") || GameCamera.instance == null)
+            {
+                return placed;
+            }
+            Transform cam = GameCamera.instance.transform;
+            if (!Physics.Raycast(cam.position, cam.forward, out RaycastHit hit, 50f, player.m_placeRayMask))
+            {
+                return placed;
+            }
+            Piece piece = hit.collider.GetComponentInParent<Piece>();
+            if (piece == null || !piece.name.StartsWith(PortcullisPiece.PillarName))
+            {
+                return placed;
+            }
+            Vector3 top = piece.transform.position + piece.transform.up * PortcullisPiece.PillarH;
+            if (top != s_lastPillar)
+            {
+                s_lastPillar = top;
+                Plugin.Debug("Lintel snap: pillar " + piece.name + " top " + top.ToString("F2") + " (aim hit " + hit.point.ToString("F2") + ")");
+            }
+            return top;
+        }
+
+        private static Vector3 s_lastPillar;
+
+        private static void Consider(Vector3 candidate, Vector3 aim, ref Vector3 best, ref float bestDistance)
+        {
+            float d = Vector3.Distance(candidate, aim);
+            if (d < bestDistance)
+            {
+                bestDistance = d;
+                best = candidate;
+            }
+        }
+
         // Second end: the game has put the ghost at the aim point (snapped); move it to the first end, facing the second,
         // draw the swag between them, and check the first end too (ward, no-build zones) and the length.
         [HarmonyPatch(typeof(Player), "UpdatePlacementGhost")]
@@ -886,6 +1377,14 @@ namespace PotatoWright
                 return;
             }
             GameObject ghost = __instance.m_placementGhost;
+            if (swag.m_kind == SwagPieces.Bridge && ghost.activeSelf)
+            {
+                ghost.transform.position = BridgeSnap(__instance, ghost.transform.position);
+            }
+            if (swag.m_kind == SwagPieces.Lintel && ghost.activeSelf)
+            {
+                ghost.transform.position = PillarSnap(__instance, ghost.transform.position);
+            }
             if (!s_hasFirst || !ghost.activeSelf)
             {
                 swag.Preview(new Vector3(0f, -0.3f, 0f), 0f);
@@ -905,6 +1404,11 @@ namespace PotatoWright
             ghost.transform.position = s_first;
             ghost.transform.rotation = rot;
             s_end = Quaternion.Inverse(rot) * (b - s_first);
+            if (swag.m_kind == SwagPieces.Lintel)
+            {
+                // Level, at the first pillar's height.
+                s_end = new Vector3(0f, 0f, flat.magnitude);
+            }
             s_length = s_end.magnitude;
             swag.Preview(s_end, s_sag);
             if (__instance.m_placementStatus == Player.PlacementStatus.Valid)
@@ -917,7 +1421,7 @@ namespace PotatoWright
                 {
                     __instance.m_placementStatus = Player.PlacementStatus.PrivateZone;
                 }
-                else if (s_length > SwagPieces.MaxLength || s_length < SwagPieces.MinLength)
+                else if (s_length > SwagPieces.MaxFor(swag.m_kind) || s_length < SwagPieces.MinFor(swag.m_kind))
                 {
                     __instance.m_placementStatus = Player.PlacementStatus.Invalid;
                 }
@@ -947,12 +1451,12 @@ namespace PotatoWright
                 return;
             }
             Piece selected = __instance.InPlaceMode() ? __instance.GetSelectedPiece() : null;
-            if (selected == null || selected.name != s_firstPiece || Hud.IsPieceSelectionVisible() || Vector3.Distance(__instance.transform.position, s_first) > SwagPieces.MaxLength + 10f)
+            if (selected == null || selected.name != s_firstPiece || Hud.IsPieceSelectionVisible() || Vector3.Distance(__instance.transform.position, s_first) > SwagPieces.LongestMax + 10f)
             {
                 Cancel(__instance, true);
                 return;
             }
-            if (!takeInput)
+            if (!takeInput || (GhostSwag(__instance) is Swag lintel && lintel.m_kind == SwagPieces.Lintel))
             {
                 return;
             }
@@ -963,7 +1467,8 @@ namespace PotatoWright
             if (notches != 0)
             {
                 s_wheel = 0f;
-                s_sag = Mathf.Clamp(s_sag + notches * SagStep, 0f, SagMax);
+                Swag ghostSwag = GhostSwag(__instance);
+                s_sag = Mathf.Clamp(s_sag + notches * SagStep, 0f, ghostSwag != null && ghostSwag.m_kind == SwagPieces.Bridge ? SwagPieces.BridgeSagMax : SagMax);
                 __instance.Message(MessageHud.MessageType.Center, Localization.instance.Localize("$potatowright_swag_sag") + " " + Mathf.RoundToInt(s_sag * 100f) + "%  " + s_length.ToString("0.0") + " m");
             }
         }
@@ -991,19 +1496,22 @@ namespace PotatoWright
                 s_firstLocal = s_firstOnShip ? s_firstShip.transform.InverseTransformPoint(s_first) : Vector3.zero;
                 s_firstPiece = piece.name;
                 s_wheel = 0f;
-                __instance.Message(MessageHud.MessageType.Center, "$potatowright_swag_first");
+                Swag first = piece.GetComponent<Swag>();
+                if (first.m_kind == SwagPieces.Bridge) s_sag = Mathf.Min(s_sag, SwagPieces.BridgeSagMax);
+                __instance.Message(MessageHud.MessageType.Center, first.m_kind == SwagPieces.Lintel ? "$potatowright_span_first" : "$potatowright_swag_first");
                 Plugin.Debug("Swag " + piece.name + ": first end at " + s_first + (s_firstOnShip ? " on the ship " + s_firstShip.name + " at " + s_firstLocal : ""));
                 __result = false;
                 return false;
             }
             __instance.UpdatePlacementGhost(true);
-            if (s_length > SwagPieces.MaxLength)
+            float max = SwagPieces.MaxFor(piece.GetComponent<Swag>().m_kind);
+            if (s_length > max)
             {
-                __instance.Message(MessageHud.MessageType.Center, Localization.instance.Localize("$potatowright_swag_toolong") + " " + SwagPieces.MaxLength.ToString("0") + " m");
+                __instance.Message(MessageHud.MessageType.Center, Localization.instance.Localize("$potatowright_swag_toolong") + " " + max.ToString("0") + " m");
                 __result = false;
                 return false;
             }
-            if (s_length < SwagPieces.MinLength)
+            if (s_length < SwagPieces.MinFor(piece.GetComponent<Swag>().m_kind))
             {
                 __instance.Message(MessageHud.MessageType.Center, "$potatowright_swag_tooshort");
                 __result = false;
@@ -1011,7 +1519,7 @@ namespace PotatoWright
             }
             Swag.s_pending = true;
             Swag.s_pendingEnd = s_end;
-            Swag.s_pendingSag = s_sag;
+            Swag.s_pendingSag = piece.GetComponent<Swag>().m_kind == SwagPieces.Lintel ? 0f : s_sag;
             return true;
         }
 
