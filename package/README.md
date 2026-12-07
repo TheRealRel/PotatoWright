@@ -75,6 +75,8 @@ Press E on the gate or pull a pillar's lever, and the whole row rises slowly int
 
 **Gjallarbrú** is a rope bridge, named for the bridge on the road to Hel. Place it like a rope: click the first end, roll the mouse wheel to set the sag, then click the second end, up to 32 m. You get plank decking on two foot ropes, with hand ropes on both sides to keep you from walking off. It costs 24 Wood and 8 Leather Scraps at a workbench, and falls, dropping its materials, if either end loses what it rests on.
 
+![A rope bridge across a river, plank deck on foot ropes with hand ropes and a post at each corner](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/bridge.jpg)
+
 **The Bifröst Stone and the Bautasteinn** are standing stones that join into a travel network, so one hub can replace a whole row of portals. Build one Bifröst Stone, then a Bautasteinn wherever you go: each one joins the nearest Bifröst Stone within 200 m. Their carvings glow, drifting slowly through the colours of the rainbow.
 
 ![A Bifröst Stone with its glowing knotwork ring and hole, and a Bautasteinn with its glowing spiral, at night](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/stones.jpg)
