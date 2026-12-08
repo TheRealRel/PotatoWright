@@ -585,4 +585,53 @@ namespace PotatoWright
 
         public float GetHoverOffset() => 0f;
     }
+
+    // Gate sections lock onto the nearest Valgrind pillar's line (the user, 2026-12-08: "The gate should auto lock to the
+    // direct center of the pillar"): facing the pillar's way, level with its foot, in line front to back, at the first or
+    // a further 2 m slot beside it on the side aimed at. Shift (alt place) places freely.
+    [HarmonyLib.HarmonyPatch(typeof(Player), "UpdatePlacementGhost")]
+    internal static class GateSnap
+    {
+        private static readonly Collider[] s_hits = new Collider[64];
+        private static int s_mask;
+        private static Vector3 s_last;
+
+        [HarmonyLib.HarmonyPostfix]
+        private static void Postfix(Player __instance)
+        {
+            if (__instance != Player.m_localPlayer || ZInput.GetButton("AltPlace") || ZInput.GetButton("JoyAltPlace")) return;
+            GameObject ghost = __instance.m_placementGhost;
+            if (ghost == null || !ghost.activeSelf || ghost.GetComponent<Valgrind>() == null) return;
+            if (s_mask == 0) s_mask = LayerMask.GetMask("piece", "piece_nonsolid");
+            Vector3 at = ghost.transform.position;
+            Transform best = null;
+            float bestD = 3.5f;
+            int n = Physics.OverlapSphereNonAlloc(at, 3.5f, s_hits, s_mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Piece piece = s_hits[i].GetComponentInParent<Piece>();
+                if (piece == null || !piece.name.StartsWith(PortcullisPiece.PillarName)) continue;
+                Vector3 local = piece.transform.InverseTransformPoint(at);
+                float d = new Vector2(Mathf.Max(0f, Mathf.Abs(local.x) - PortcullisPiece.PillarW / 2f), local.z).magnitude + Mathf.Abs(local.y) * 0.5f;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = piece.transform;
+                }
+            }
+            if (best == null) return;
+            Vector3 l = best.InverseTransformPoint(at);
+            float side = l.x < 0f ? -1f : 1f;
+            float half = PortcullisPiece.PillarW / 2f + PortcullisPiece.SectionW / 2f;
+            int k = Mathf.Max(0, Mathf.RoundToInt((Mathf.Abs(l.x) - half) / PortcullisPiece.SectionW));
+            Vector3 snapped = best.TransformPoint(new Vector3(side * (half + k * PortcullisPiece.SectionW), 0f, 0f));
+            ghost.transform.position = snapped;
+            ghost.transform.rotation = best.rotation;
+            if ((snapped - s_last).sqrMagnitude > 0.0001f)
+            {
+                s_last = snapped;
+                Plugin.Debug("Gate snap: pillar " + best.name + " slot " + side * (k + 1) + " at " + snapped.ToString("F2"));
+            }
+        }
+    }
 }

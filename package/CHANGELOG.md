@@ -4,6 +4,8 @@
 - The Valgrind pillar and lintel now use textures as sharp as the game's own stone (the Bifröst Stone a little sharper, for its knotwork), so they sit better beside vanilla building pieces. The download is much smaller.
 - Fixed: the Bifröst Stone, the Bautasteinn and the Valgrind pieces broke when built on a ship with Build On Ship. They now stay up and ride with the ship.
 - Fixed: a Valgrind gate on a ship pushed the ship up out of the water.
+- A Valgrind gate section now locks into line beside the nearest pillar as you place it (Shift places freely).
+- The Valgrind pillar's empty back slot is closed, and its stone now matches the lintel's.
 - A rope, chain or bridge can't be placed from a ship to the shore any more (the ship drifts and it fell off): both ends go on the same ship, or both off it.
 
 ## 1.2.2
