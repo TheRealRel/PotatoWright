@@ -2,6 +2,7 @@
 
 ## 1.2.2
 - Fixed: the Bifröst Stone, the Bautasteinn and the Valgrind pillars and lintel broke when built on wood floors. They now hold on any floor (they use iron's support rules instead of stone's).
+- The Valgrind pillar's stones now fill its whole 1 m space, so no gap shows beside floors and walls built against it.
 
 ## 1.2.1
 - Valgrind now fits the game's stone grid: pillars are 4 m tall and lintels 2 m, so a gateway is 6 m to the top and lines up with stone walls. The gate is 4 m tall to match. Gateways built with 1.2.0 need their lintels and gate sections placed again.
