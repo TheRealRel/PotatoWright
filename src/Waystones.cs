@@ -131,6 +131,7 @@ namespace PotatoWright
                 piece.m_groundOnly = false;
             }
             prefab.AddComponent<Waystone>().Hub = hub;
+            prefab.AddComponent<ShipSteady>();
             // The carving glows (the user, 2026-12-04: "Can both stones have glow? The small one in the swirl and the
             // large one in the knot work"): see StoneGlow.
             if (mesh) prefab.AddComponent<StoneGlow>().Kind = model;

@@ -82,6 +82,7 @@ namespace PotatoWright
             }
             Piece piece = prefab.GetComponent<Piece>();
             if (piece) piece.m_comfort = 0;
+            prefab.AddComponent<ShipSteady>();
             return custom;
         }
 

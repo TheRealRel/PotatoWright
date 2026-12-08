@@ -14,6 +14,9 @@
 // PotatoWright patches only the game here, not Build On Ship's own code, so an update of that mod can't break it.
 // The same holds for every piece carrying Steady: the swags, the scaffold (it falls only when what it stands on goes, ScaffoldMark) and the hangings (they fall
 // only with their rope, Hanging.CheckHold).
+// ShipSteady (the waystones and Valgrind) keeps the game's own support rules on land, but on a ship it is Steady too:
+// Build On Ship's support rules gave them 0 and broke them on their first wear update (the user, 2026-12-08: "the
+// stones and pillar did NOT build on ship"). On a ship they ride the deck and go when the hammer, a hit or the ship does.
 using HarmonyLib;
 
 namespace PotatoWright
@@ -24,7 +27,7 @@ namespace PotatoWright
         [HarmonyPriority(Priority.First)]
         private static bool Prefix(WearNTear __instance, HitData hitData, ref bool __result)
         {
-            if (hitData != null || __instance == null || __instance.GetComponent<Steady>() == null)
+            if (hitData != null || __instance == null || !Steady.On(__instance))
             {
                 return true;
             }
@@ -39,7 +42,7 @@ namespace PotatoWright
         [HarmonyPriority(Priority.Last)]
         private static void Prefix(WearNTear __instance)
         {
-            if (__instance != null && __instance.m_noSupportWear && __instance.GetComponent<Steady>() != null)
+            if (__instance != null && __instance.m_noSupportWear && Steady.On(__instance))
             {
                 __instance.m_noSupportWear = false;
             }
@@ -51,6 +54,22 @@ namespace PotatoWright
 {
     // Marks the pieces that take no support or weather wear (SwagWear, SupportOff).
     public sealed class Steady : UnityEngine.MonoBehaviour
+    {
+        private static readonly int ShipParentKey = "ShipBuild_ParentUUID".GetStableHashCode();
+
+        // Steady, or ShipSteady on a ship (parented to it, or marked by Build On Ship while the ship still loads).
+        internal static bool On(WearNTear wear)
+        {
+            if (wear.GetComponent<Steady>() != null) return true;
+            if (wear.GetComponent<ShipSteady>() == null) return false;
+            if (wear.GetComponentInParent<Ship>() != null) return true;
+            ZNetView nview = wear.GetComponent<ZNetView>();
+            return nview != null && nview.IsValid() && !string.IsNullOrEmpty(nview.GetZDO().GetString(ShipParentKey));
+        }
+    }
+
+    // Steady only while on a ship (SwagWear, SupportOff); on land the game's support rules apply.
+    public sealed class ShipSteady : UnityEngine.MonoBehaviour
     {
     }
 }

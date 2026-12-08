@@ -280,6 +280,7 @@ namespace PotatoWright
             snap.tag = "snappoint";
             snap.SetActive(false);
             if (kind != Lintel) prefab.AddComponent<Steady>();
+            else prefab.AddComponent<ShipSteady>();
             Swag swag = prefab.AddComponent<Swag>();
             swag.m_kind = kind;
             swag.m_links = links;
