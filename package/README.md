@@ -61,6 +61,8 @@ A frame falls when what it stands on is removed and nothing else holds it. A fra
 
 ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-valgrind-1.png) ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-valgrind-2.png) ![](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/icon-valgrind-3.png)
 
+![Two Valgrind gateways on a stone floor by the sea, one with a 4 m gate and one with a 2 m gate](https://raw.githubusercontent.com/TheRealRel/PotatoWright/main/docs/images/valgrind.jpg)
+
 **Valgrind** is a portcullis, named for the barred gate before Valhalla. It's built from three pieces at a stonecutter, so a gateway can be as wide as you need:
 
 | Piece | What it is | Cost |
