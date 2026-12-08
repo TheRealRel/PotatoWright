@@ -115,6 +115,9 @@ namespace PotatoWright
                     // Centre of mass in the middle of the stone, not at its foot: from the foot the game found no support
                     // under it on a stone floor and broke it as soon as it was placed (the user's recording, 2026-12-03).
                     wear.m_comOffset = new Vector3(0f, height / 2f, 0f);
+                    // Iron rules for support, so it stands on any floor. Stone needs 100 support and a wood floor gives at
+                    // most 100, so on wood the game broke it (the user, 2026-12-08: "It breaks on wood", on Prime).
+                    wear.m_materialType = WearNTear.MaterialType.Iron;
                 }
             }
             else

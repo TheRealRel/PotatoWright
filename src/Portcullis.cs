@@ -88,7 +88,9 @@ namespace PotatoWright
         // The body that WearNTear shows. Its centre of mass is set to the middle of the piece: with it left at the pivot (a
         // piece's foot), the game's support check found no support under the centre and broke the piece as soon as it
         // was placed (test-c: "They broke as soon as they were placed on a stone floor").
-        private static GameObject Body(GameObject prefab, float height, WearNTear.MaterialType material = WearNTear.MaterialType.Stone)
+        // Iron rules for support (the game's stone needs 100 support, more than a wood floor can give, so stone pieces broke
+        // on wood: the user, 2026-12-08). Iron stands on any floor and carries a long lintel between two pillars.
+        private static GameObject Body(GameObject prefab, float height, WearNTear.MaterialType material = WearNTear.MaterialType.Iron)
         {
             GameObject body = new GameObject("New");
             body.layer = prefab.layer;

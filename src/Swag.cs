@@ -45,8 +45,8 @@ namespace PotatoWright
         internal static float MaxFor(int kind) => kind == Bridge ? BridgeMax : kind == Lintel ? LintelMax : MaxLength;
         internal static float MinFor(int kind) => kind == Lintel ? LintelMin : MinLength;
         // The Valgrind lintel (the user, 2026-12-06: "The joints look odd. What about a drag style placement like the rope
-        // bridge?"): one solid stone beam from one pillar's top to another's, any length, no section joints. A stone
-        // piece under the game's own support rules (two pillars hold it up to about 13 m apart), so it is not Steady.
+        // bridge?"): one solid stone beam from one pillar's top to another's, any length, no section joints. A piece
+        // under the game's own support rules (iron's, so it holds on wood too) (two pillars hold it up to about 13 m apart), so it is not Steady.
         internal const int Lintel = 5;
         internal const float LintelMax = 12f, LintelMin = 1f;
         internal static Material LintelStone;
@@ -271,7 +271,7 @@ namespace PotatoWright
                 {
                     wear.m_supports = true;
                     wear.m_noSupportWear = true;
-                    wear.m_materialType = WearNTear.MaterialType.Stone;
+                    wear.m_materialType = WearNTear.MaterialType.Iron;
                 }
             }
             // The first end snaps to other pieces' snap points, as any piece does.
