@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.2.3
-- The Valgrind pillar and lintel and the Bifröst Stone now use textures as sharp as the game's own stone, so they sit better beside vanilla building pieces. The download is much smaller.
+- The Valgrind pillar and lintel now use textures as sharp as the game's own stone (the Bifröst Stone a little sharper, for its knotwork), so they sit better beside vanilla building pieces. The download is much smaller.
 
 ## 1.2.2
 - Fixed: the Bifröst Stone, the Bautasteinn and the Valgrind pillars and lintel broke when built on wood floors. They now hold on any floor (they use iron's support rules instead of stone's).
