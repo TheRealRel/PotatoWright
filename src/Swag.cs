@@ -1426,6 +1426,11 @@ namespace PotatoWright
                 {
                     __instance.m_placementStatus = Player.PlacementStatus.Invalid;
                 }
+                else if (ShipUnderAim(__instance) != s_firstShip)
+                {
+                    // One end on a ship and the other off it (or on another ship): the ship moves and the swag can't.
+                    __instance.m_placementStatus = Player.PlacementStatus.Invalid;
+                }
                 __instance.SetPlacementGhostValid(__instance.m_placementStatus == Player.PlacementStatus.Valid);
             }
             swag.SetInvalid(__instance.m_placementStatus != Player.PlacementStatus.Valid);
@@ -1515,6 +1520,14 @@ namespace PotatoWright
             if (s_length < SwagPieces.MinFor(piece.GetComponent<Swag>().m_kind))
             {
                 __instance.Message(MessageHud.MessageType.Center, "$potatowright_swag_tooshort");
+                __result = false;
+                return false;
+            }
+            // A swag is one rigid piece: from a ship to land (or another ship) the ship rocks and drifts away from it (the
+            // user, 2026-12-08: the bridge "connected between a ship and land, but then immediately detached from the boat").
+            if (ShipUnderAim(__instance) != s_firstShip)
+            {
+                __instance.Message(MessageHud.MessageType.Center, "$potatowright_swag_oneship");
                 __result = false;
                 return false;
             }

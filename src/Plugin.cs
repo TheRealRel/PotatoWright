@@ -137,6 +137,7 @@ namespace PotatoWright
                 { "potatowright_swag_cancel", "First end dropped" },
                 { "potatowright_swag_toolong", "Too long: up to" },
                 { "potatowright_swag_tooshort", "Too short" },
+                { "potatowright_swag_oneship", "Both ends on the same ship, or both off it" },
                 { "potatowright_swag_sag", "Sag" },
                 { "piece_potatowright_scaffold", "Scaffold" },
                 { "piece_potatowright_scaffold_description", "A wooden frame to build from: a ladder on one side, a plank deck on the other. Frames stack and step up as stairs, line up at their corners and open into each other where they meet; the top one has a guard rail, and every third step up a stair stands on long legs. A frame falls when what it stands on is removed and nothing else holds it." },

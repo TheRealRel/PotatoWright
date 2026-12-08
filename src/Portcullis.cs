@@ -413,12 +413,34 @@ namespace PotatoWright
             Place();
         }
 
+        // On a ship (Build On Ship parents the section to it once the ship has loaded), the leaves' own kinematic bodies
+        // pushed against the ship's body and lifted the ship out of the water (the user, 2026-12-08: "the gate made the
+        // ship float"). There they lose their bodies, so their colliders become part of the ship's own and ride with it.
+        private void Unbody()
+        {
+            if (Time.time < m_nextShipCheck) return;
+            m_nextShipCheck = Time.time + 0.5f;
+            if (GetComponentInParent<Ship>() == null) return;
+            foreach (Transform leaf in new[] { m_low, m_high })
+            {
+                Rigidbody rb = leaf != null ? leaf.GetComponent<Rigidbody>() : null;
+                if (rb != null)
+                {
+                    DestroyImmediate(rb);
+                    Plugin.Debug("Valgrind " + name + ": on a ship, " + leaf.name + " rides the ship's body");
+                }
+            }
+        }
+
+        private float m_nextShipCheck;
+
         private void Update()
         {
             if (m_nview == null || !m_nview.IsValid() || m_low == null)
             {
                 return;
             }
+            Unbody();
             int state = m_nview.GetZDO().GetInt(ZDOVars.s_state);
             if (state != m_state)
             {
