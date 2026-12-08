@@ -87,7 +87,7 @@ Press E on the gate or pull a pillar's lever, and the whole row rises slowly int
 - By default you can carry ore and metal through the stones. The game's other portal rules still apply: the world's no-portals setting, and bosses.
 - Bifröst Stone: 20 Stone, 10 Greydwarf Eyes, 2 Surtling Cores. Bautasteinn: 8 Stone, 2 Greydwarf Eyes. Both at a workbench.
 
-Hangings and scaffolding work on ships with Build On Ship too.
+Hangings, scaffolding, the standing stones and Valgrind work on ships with Build On Ship too.
 
 The settings are for the server owner, in Configuration Manager (the server's value goes to everyone):
 
