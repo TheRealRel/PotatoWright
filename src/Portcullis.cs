@@ -133,7 +133,9 @@ namespace PotatoWright
                 Snap(prefab, new Vector3(x, 0f, 0f));
                 Snap(prefab, new Vector3(x, PillarH, 0f));
             }
-            Handle(prefab);
+            Handle(prefab, "handle");
+            // The back slit gets its own lever (the user, 2026-12-08: "Just do another lever"): either one works the gate.
+            Handle(prefab, "handle_back");
             prefab.AddComponent<ValgrindLever>();
             Icon(prefab);
             PieceManager.Instance.AddPiece(custom);
@@ -190,13 +192,14 @@ namespace PotatoWright
         }
 
         // The lever model with its ring at the pivot; a collider so E works on the lever too.
-        private static void Handle(GameObject prefab)
+        private static void Handle(GameObject prefab, string name)
         {
-            GameObject handle = new GameObject("handle");
+            bool back = name == "handle_back";
+            GameObject handle = new GameObject(name);
             handle.layer = prefab.layer;
             handle.transform.SetParent(prefab.transform, false);
-            handle.transform.localPosition = new Vector3(0f, LeverY, LeverZ);
-            handle.transform.localRotation = Quaternion.Euler(LeverUp, 0f, 0f);
+            handle.transform.localPosition = new Vector3(0f, LeverY, back ? -LeverZ : LeverZ);
+            handle.transform.localRotation = ValgrindLever.Turn(back, LeverUp);
             Mesh mesh = Assets.LoadMesh("valgrind_lever");
             if (!mesh) return;
             // The model lies along its x with the ring at x = -0.38 and the grip across its z: turned so the bar points out
@@ -525,13 +528,17 @@ namespace PotatoWright
     public sealed class ValgrindLever : MonoBehaviour, Hoverable, Interactable
     {
         private const float Reach = 4f;
-        private Transform m_handle;
+        private Transform m_handle, m_back;
         private Valgrind m_gate;
+
+        // A lever's turn at this angle: the back one faces out of the back slit.
+        internal static Quaternion Turn(bool back, float angle) => (back ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity) * Quaternion.Euler(angle, 0f, 0f);
         private float m_next;
 
         private void Awake()
         {
             m_handle = transform.Find("handle");
+            m_back = transform.Find("handle_back");
         }
 
         private Valgrind Gate()
@@ -556,7 +563,9 @@ namespace PotatoWright
             if (m_handle == null) return;
             Valgrind g = Gate();
             float open = g ? g.Open : 0f;
-            m_handle.localRotation = Quaternion.Euler(Mathf.Lerp(PortcullisPiece.LeverUp, PortcullisPiece.LeverDown, open), 0f, 0f);
+            float angle = Mathf.Lerp(PortcullisPiece.LeverUp, PortcullisPiece.LeverDown, open);
+            m_handle.localRotation = Turn(false, angle);
+            if (m_back != null) m_back.localRotation = Turn(true, angle);
         }
 
         public bool Interact(Humanoid user, bool hold, bool alt)
