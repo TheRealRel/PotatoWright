@@ -1,6 +1,6 @@
 {
     "name": "PotatoWright",
-    "version_number": "1.2.2",
+    "version_number": "1.2.3",
     "website_url": "https://github.com/TheRealRel/PotatoWright",
     "description": "Building pieces for Valheim: Ask and Embla mannequins, ropes and chains with lanterns and bunting, scaffolding, a Valgrind portcullis, a rope bridge, and Bifröst standing stones for travel.",
     "dependencies": [

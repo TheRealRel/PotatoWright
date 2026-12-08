@@ -18,7 +18,7 @@ namespace PotatoWright
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Minor)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Id = "potato.wright", Version = "1.2.2";
+        public const string Id = "potato.wright", Version = "1.2.3";
 
         // Test builds log what they do (Debug); releases don't.
         internal const bool TestBuild = false;
