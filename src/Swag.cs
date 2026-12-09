@@ -621,43 +621,54 @@ namespace PotatoWright
                 float edgeAmount = 1f - Mathf.Clamp01((dd.magnitude > 1e-5f ? Mathf.Max(Mathf.Abs(dd.x), Mathf.Max(Mathf.Abs(dd.y), Mathf.Abs(dd.z))) / dd.magnitude : 1f) * 1.02f - 0.02f);
                 return q + n * (out_ - Mathf.Max(0f, wear) * Mathf.Clamp01(edgeAmount * 4f));
             }
-            // Place round the outline (from the front face's left corner, anticlockwise seen from above) of the side nearest p.
+            // Place round the outline (from the front face's right corner, going right to left seen from the front) of
+            // the side nearest p; the same order as the faces below.
             float Around(Vector3 p, out float e, out bool frontBack)
             {
                 float dzp = d - p.z, dxp = w - p.x, dzn = p.z + d, dxn = p.x + w;
                 e = Mathf.Min(Mathf.Min(dxp, dxn), Mathf.Min(dzp, dzn));
                 frontBack = e == dzp || e == dzn;
-                if (e == dzp) return p.x + w;
-                if (e == dxp) return 2f * w + (d - p.z);
-                if (e == dzn) return 2f * w + 2f * d + (w - p.x);
+                if (e == dzp) return w - p.x;
+                if (e == dxn) return 2f * w + (d - p.z);
+                if (e == dzn) return 2f * w + 2f * d + (p.x + w);
                 return 4f * w + 2f * d + (p.z + d);
             }
-            float Strip(float s, float y, out float t)
-            {
-                int b = Mathf.Clamp(Mathf.FloorToInt(y / band), 0, Mathf.CeilToInt(h / band) - 1);
-                t = Mathf.Clamp01(y / band - b);
-                return s * k + (b % 2 == 1 ? 0.5f : 0f);
-            }
             // The lever slit: 16 cm wide, 30 cm deep (the lever's pivot sits 14 cm in), from 30 cm above the foot to 30 cm under
-        // the top, with steep sides; drawn darker, like a deep shadowed slot.
+            // the top, with steep sides (the front and back grids have lines on its edges); drawn darker, like a shadowed slot.
             float Slit(Vector3 p, bool frontBack, float e)
             {
                 if (!frontBack) return 0f;
                 float across = Mathf.Abs(p.x), along = Mathf.Min(p.y - 0.3f, h - 0.3f - p.y);
-                float side = Mathf.Clamp01((0.12f - across) / 0.04f), end = Mathf.Clamp01(along / 0.04f), face = Mathf.Clamp01(1f - e / 0.01f);
+                float side = Mathf.Clamp01((0.1f - across) / 0.02f), end = Mathf.Clamp01(along / 0.04f), face = Mathf.Clamp01(1f - e / 0.01f);
                 return 0.3f * side * end * face;
             }
-            float Depth(Vector3 p)
+            // Relief of course b at height y (t 0 at the course's foot, 1 at its top); u turned half round on odd courses.
+            float CourseRelief(float s, float y, int b, float f)
+            {
+                if (relief == null) return 0f;
+                float t = Mathf.Clamp01((y - b * band) / band);
+                return Relief(relief, s * k + (b % 2 == 1 ? 0.5f : 0f), t) * f * f * (3f - 2f * f);
+            }
+            int courses = Mathf.CeilToInt(h / band - 0.001f);
+            float Depth(Vector3 p, int b)
             {
                 float s = Around(p, out float e, out bool fb);
                 float f = Mathf.Clamp01(1f - Mathf.Max(0f, e) / 0.15f);
-                float r = relief != null ? Relief(relief, Strip(s, p.y, out float t), t) * f * f * (3f - 2f * f) : 0f;
+                float r = CourseRelief(s, p.y, b, f);
+                // On a seam between courses both grids take the shallower of the two, so they meet without a crack.
+                float seam = p.y / band;
+                if (Mathf.Abs(seam - Mathf.Round(seam)) < 1e-4f && Mathf.Round(seam) > 0f && Mathf.Round(seam) < courses)
+                {
+                    int lower = Mathf.RoundToInt(seam) - 1;
+                    r = Mathf.Min(CourseRelief(s, p.y, lower, f), CourseRelief(s, p.y, lower + 1, f));
+                }
                 return Mathf.Max(r, Slit(p, fb, e));
             }
-            void Face(Vector3 a, Vector3 right, Vector3 up, System.Func<Vector3, Vector2> uvAt)
+            // A grid seen from outside (up x right points out, as in LintelLook); uvAt gets the grid point and its offset along right.
+            void Face(Vector3 a, Vector3 right, Vector3 up, float cellU, int b, System.Func<Vector3, float, Vector2> uvAt)
             {
                 float lu = right.magnitude, lv = up.magnitude;
-                int nu = Mathf.Max(2, Mathf.CeilToInt(lu / Cell)), nv = Mathf.Max(2, Mathf.CeilToInt(lv / Cell));
+                int nu = Mathf.Max(2, Mathf.CeilToInt(lu / cellU - 0.001f)), nv = Mathf.Max(2, Mathf.CeilToInt(lv / Cell - 0.001f));
                 int i0 = v.Count;
                 for (int j = 0; j <= nv; j++)
                 {
@@ -665,10 +676,10 @@ namespace PotatoWright
                     {
                         Vector3 box = a + right * ((float)i / nu) + up * ((float)j / nv);
                         Vector3 p = Round(box, out Vector3 n);
-                        p -= n * Depth(box);
+                        p -= n * Depth(box, b);
                         v.Add(p);
-                        uv.Add(uvAt(box));
-                        float sAt = Around(box, out float eAt, out bool fbAt);
+                        uv.Add(uvAt(box, lu * i / nu));
+                        Around(box, out float eAt, out bool fbAt);
                         inSlit.Add(Slit(box, fbAt, eAt) > 0.02f);
                     }
                 }
@@ -682,19 +693,25 @@ namespace PotatoWright
                     }
                 }
             }
-            Vector2 SideUV(Vector3 box)
+            Vector2 CapUV(Vector3 box, float x) => new Vector2((box.z + d) / 3.384f, Front + (1f - Front) * (box.x + w) / (2f * w));
+            // The four sides, course by course, each with its own place round the outline (no wrap inside a face).
+            void Side(Vector3 a, Vector3 right, float s0, float cellU)
             {
-                float u = Strip(Around(box, out _, out _), box.y, out float t);
-                return new Vector2(u, Front * t);
+                for (int b = 0; b < courses; b++)
+                {
+                    float y0 = b * band, y1 = Mathf.Min(h, y0 + band);
+                    int course = b;
+                    Face(a + Vector3.up * y0, right, Vector3.up * (y1 - y0), cellU, b,
+                        (box, x) => new Vector2((s0 + x) * k + (course % 2 == 1 ? 0.5f : 0f), Front * Mathf.Clamp01((box.y - course * band) / band)));
+                }
             }
-            Vector2 CapUV(Vector3 box) => new Vector2((box.z + d) / 3.384f, Front + (1f - Front) * (box.x + w) / (2f * w));
-            Vector3 up4 = Vector3.up * h;
-            Face(new Vector3(-w, 0f, d), new Vector3(2f * w, 0f, 0f), up4, SideUV);
-            Face(new Vector3(w, 0f, d), new Vector3(0f, 0f, -2f * d), up4, SideUV);
-            Face(new Vector3(w, 0f, -d), new Vector3(-2f * w, 0f, 0f), up4, SideUV);
-            Face(new Vector3(-w, 0f, -d), new Vector3(0f, 0f, 2f * d), up4, SideUV);
-            Face(new Vector3(-w, h, d), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, -2f * d), CapUV);
-            Face(new Vector3(-w, 0f, -d), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, 2f * d), CapUV);
+            Side(new Vector3(w, 0f, d), new Vector3(-2f * w, 0f, 0f), 0f, 0.02f);
+            Side(new Vector3(-w, 0f, d), new Vector3(0f, 0f, -2f * d), 2f * w, Cell);
+            Side(new Vector3(-w, 0f, -d), new Vector3(2f * w, 0f, 0f), 2f * w + 2f * d, 0.02f);
+            Side(new Vector3(w, 0f, -d), new Vector3(0f, 0f, 2f * d), 4f * w + 2f * d, Cell);
+            // Top (up x right = +y) and underside (-y).
+            Face(new Vector3(-w, h, -d), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, 2f * d), Cell, courses - 1, CapUV);
+            Face(new Vector3(-w, 0f, d), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, -2f * d), Cell, 0, CapUV);
             Mesh mesh = new Mesh { name = "valgrind_pillar_built", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
