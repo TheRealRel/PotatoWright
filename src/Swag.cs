@@ -605,8 +605,8 @@ namespace PotatoWright
             const float SlitHalfW = 0.1f, SlitHalfH = 0.36f, SlitDepth = 0.1f, SlitMax = 0.125f, SlitSlope = 0.45f;
             // The slot's own small texture: per side a tile this wide (measured along the cut surface) and tall, at the
             // face's 64 texels a metre; SlotShade is how much darker the stone is at the slot's floor than at its lip (the user,
-            // 2026-12-08, on 0.55: "Slot looks good, shape wise. Needs to be darker."; on 0.74: "Needs to be slightly darker."), reached SlotShadeBy metres down.
-            const float TileA = 0.25f, TileH = 0.5f, SlotShade = 0.81f, SlotShadeBy = 0.07f;
+            // 2026-12-08, on 0.55: "Slot looks good, shape wise. Needs to be darker."; on 0.74: "Needs to be slightly darker."; on 0.81: "go to 18%"), reached SlotShadeBy metres down.
+            const float TileA = 0.25f, TileH = 0.5f, SlotShade = 0.82f, SlotShadeBy = 0.07f;
             const int TileW = 32, TileRows = 66;
             float w = PortcullisPiece.PillarW / 2f, d = PortcullisPiece.PillarD / 2f, h = PortcullisPiece.PillarH, band = PortcullisPiece.BlockH;
             float per = 4f * w + 4f * d, k = 1f / per;
