@@ -633,14 +633,15 @@ namespace PotatoWright
                 if (e == dzn) return 2f * w + 2f * d + (p.x + w);
                 return 4f * w + 2f * d + (p.z + d);
             }
-            // The lever slit: 16 cm wide, 30 cm deep (the lever's pivot sits 14 cm in), from 30 cm above the foot to 30 cm under
-            // the top, with steep sides (the front and back grids have lines on its edges); drawn darker, like a shadowed slot.
+            // The lever slit: a dark groove 16 cm wide and 3.5 cm deep (the user, 2026-12-08: "it doesn't need to be so deep, just a
+            // dark mark - the back of the lever shouldn't be visible"; the lever's pivot stays hidden 14 cm in the stone), from
+            // 30 cm above the foot to 30 cm under the top, its edges on the front and back grids' lines.
             float Slit(Vector3 p, bool frontBack, float e)
             {
                 if (!frontBack) return 0f;
                 float across = Mathf.Abs(p.x), along = Mathf.Min(p.y - 0.3f, h - 0.3f - p.y);
                 float side = Mathf.Clamp01((0.1f - across) / 0.02f), end = Mathf.Clamp01(along / 0.04f), face = Mathf.Clamp01(1f - e / 0.01f);
-                return 0.3f * side * end * face;
+                return 0.035f * side * end * face;
             }
             // Relief of course b at height y (t 0 at the course's foot, 1 at its top); u turned half round on odd courses.
             float CourseRelief(float s, float y, int b, float f)
@@ -680,7 +681,7 @@ namespace PotatoWright
                         v.Add(p);
                         uv.Add(uvAt(box, lu * i / nu));
                         Around(box, out float eAt, out bool fbAt);
-                        inSlit.Add(Slit(box, fbAt, eAt) > 0.02f);
+                        inSlit.Add(Slit(box, fbAt, eAt) > 0.002f);
                     }
                 }
                 for (int j = 0; j < nv; j++)
