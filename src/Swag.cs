@@ -602,7 +602,11 @@ namespace PotatoWright
         internal static void PillarLook(GameObject parent)
         {
             const float Front = 0.639344f, EdgeR = 0.09f, Cell = 0.04f;
-            const float SlitHalfW = 0.095f, SlitHalfH = 0.36f, SlitDepth = 0.065f, SlitMax = 0.065f, SlitSlope = 0.5f;
+            const float SlitHalfW = 0.1f, SlitHalfH = 0.36f, SlitDepth = 0.1f, SlitMax = 0.125f, SlitSlope = 0.45f;
+            // The slot's own small texture: per side a tile this wide (measured along the cut surface) and tall, at the
+            // face's 64 texels a metre; SlotShade is how much darker the stone is at the slot's floor than at its lip.
+            const float TileA = 0.25f, TileH = 0.5f, SlotShade = 0.55f;
+            const int TileW = 32, TileRows = 66;
             float w = PortcullisPiece.PillarW / 2f, d = PortcullisPiece.PillarD / 2f, h = PortcullisPiece.PillarH, band = PortcullisPiece.BlockH;
             float per = 4f * w + 4f * d, k = 1f / per;
             if (!SwagPieces.LintelStone) SwagPieces.LintelStone = new PieceLook("valgrind_beam", PortcullisPiece.BlockTone, 0f, "ironchest", null, 0f).Material;
@@ -610,6 +614,10 @@ namespace PotatoWright
             List<Vector3> v = new List<Vector3>();
             List<Vector2> uv = new List<Vector2>();
             List<int> tri = new List<int>();
+            List<float> slitAt = new List<float>();
+            List<int> slotTri = new List<int>();
+            Material slotStone = null;
+            int slotTile = -1;
             Vector3 lo = new Vector3(-w + EdgeR, EdgeR, -d + EdgeR), hi = new Vector3(w - EdgeR, h - EdgeR, d - EdgeR);
             Vector3 Round(Vector3 p, out Vector3 n)
             {
@@ -633,11 +641,15 @@ namespace PotatoWright
                 if (e == dzn) return 2f * w + 2f * d + (p.x + w);
                 return 4f * w + 2f * d + (p.z + d);
             }
-            // Where the lever comes out of the stone, front and back: a slot chiselled into the face, about 70 cm tall, 6.5 cm
-            // deep, with sloping sides, rounded ends and an outline that wanders and differs front and back. It is the same
-            // stone with its own relief, shaded by the game's light: no dark material (the user, 2026-12-08, on a 30 cm deep
-            // slot: "The texture is stretched inside the slot. it doesn't need to be so deep"; on a straight dark groove: "Why
-            // did you let it become uncanny?", "It's just black paint"). The lever's pivot sits 19 cm in, inside the stone.
+            // Where the lever comes out of the stone, front and back: a slot chiselled into the face, about 70 cm tall, 20 cm
+            // wide and 10 to 12 cm deep, with steep sides, rounded ends and an outline that wanders and differs front and
+            // back. It is the same stone with its own relief and no dark material; its inside has its own vertices, mapped by
+            // the distance along the cut surface, so the stone isn't stretched on its walls. The user, 2026-12-08: a 30 cm
+            // slot was too deep ("The texture is stretched inside the slot. it doesn't need to be so deep"), a flat dark
+            // groove was "just black paint", and a 6.5 cm groove did not show in game at all ("Avoid the extremes and
+            // uncanny"). The lever's ring reaches 12 cm in front of its pivot, which sits 26 cm in, so it stays in the stone.
+            // A slot this shallow is fully lit when the sun is in front of it, so its stone is also drawn darker the deeper it
+            // lies (Bake below): a soft falloff from the lip to the floor in the stone's own texture, never a flat fill.
             // Sines, not Mathf.PerlinNoise, so Tools/wright/render_valgrind_built.py draws exactly this shape.
             float Wobble(float a, float seed) => 0.5f * Mathf.Sin(a * 7.3f + seed) + 0.3f * Mathf.Sin(a * 17.1f + seed * 2.3f) + 0.2f * Mathf.Sin(a * 31.7f + seed * 5.1f);
             float Slit(Vector3 p, bool frontBack, float e)
@@ -671,8 +683,8 @@ namespace PotatoWright
                     int lower = Mathf.RoundToInt(seam) - 1;
                     r = Mathf.Min(CourseRelief(s, p.y, lower, f), CourseRelief(s, p.y, lower + 1, f));
                 }
-                // The slot is cut into the stones' own relief, but never deeper than SlitMax: the lever's wide ring end (from 7 cm in, its
-                // pivot 19 cm in) must stay inside the stone.
+                // The slot is cut into the stones' own relief, but never deeper than SlitMax: the lever's ring (from 14 cm in)
+                // must stay inside the stone.
                 return Mathf.Max(r, Mathf.Min(r + Slit(p, fb, e), SlitMax));
             }
             // A grid seen from outside (up x right points out, as in LintelLook); uvAt gets the grid point and its offset along right.
@@ -690,14 +702,50 @@ namespace PotatoWright
                         p -= n * Depth(box, b);
                         v.Add(p);
                         uv.Add(uvAt(box, lu * i / nu));
+                        Around(box, out float eAt, out bool fbAt);
+                        slitAt.Add(Slit(box, fbAt, eAt));
                     }
+                }
+                // A grid point's twin inside the slot: the same place, but its texture position counted along the cut
+                // surface from the face's middle column, so the slot's walls get as much stone as they are deep.
+                Dictionary<int, int> twins = new Dictionary<int, int>();
+                int Twin(int q)
+                {
+                    if (twins.TryGetValue(q, out int t)) return t;
+                    int i = (q - i0) % (nu + 1), row = q - i, mid = nu / 2, j = (row - i0) / (nu + 1);
+                    float arc = 0f, step = lu / nu;
+                    for (int m = Mathf.Min(i, mid); m < Mathf.Max(i, mid); m++)
+                    {
+                        float fall = slitAt[row + m + 1] - slitAt[row + m];
+                        arc += Mathf.Sqrt(step * step + fall * fall);
+                    }
+                    if (i < mid) arc = -arc;
+                    t = v.Count;
+                    v.Add(v[q]);
+                    if (slotStone != null && slotTile >= 0)
+                    {
+                        float y = a.y + lv * j / nv;
+                        uv.Add(new Vector2((slotTile + (arc + TileA) / (2f * TileA)) / 2f, (y - (PortcullisPiece.LeverY - TileH)) / (2f * TileH)));
+                    }
+                    else uv.Add(new Vector2(uv[q].x + (arc - (i - mid) * step) * k, uv[q].y));
+                    slitAt.Add(slitAt[q]);
+                    twins[q] = t;
+                    return t;
                 }
                 for (int j = 0; j < nv; j++)
                 {
                     for (int i = 0; i < nu; i++)
                     {
-                        int q = i0 + j * (nu + 1) + i;
-                        tri.AddRange(new[] { q, q + nu + 1, q + nu + 2, q, q + nu + 2, q + 1 });
+                        int q = i0 + j * (nu + 1) + i, q1 = q + 1, q2 = q + nu + 1, q3 = q + nu + 2;
+                        bool slot = Mathf.Max(Mathf.Max(slitAt[q], slitAt[q1]), Mathf.Max(slitAt[q2], slitAt[q3])) > 1e-4f;
+                        if (slot)
+                        {
+                            q = Twin(q);
+                            q1 = Twin(q1);
+                            q2 = Twin(q2);
+                            q3 = Twin(q3);
+                        }
+                        (slot && slotStone != null ? slotTri : tri).AddRange(new[] { q, q2, q3, q, q3, q1 });
                     }
                 }
             }
@@ -713,9 +761,75 @@ namespace PotatoWright
                         (box, x) => new Vector2((s0 + x) * k + (course % 2 == 1 ? 0.5f : 0f), Front * Mathf.Clamp01((box.y - course * band) / band)));
                 }
             }
+            // The slots' texture: for each side and each texel, the face's own stone at that place along the cut surface,
+            // darkened by how deep the slot is there. Null on a server without graphics or when the stone can't be read;
+            // the slot then keeps the face's material.
+            Texture2D Bake()
+            {
+                if (GUIManager.IsHeadless()) return null;
+                string path = System.IO.Path.Combine(Assets.Dir, "valgrind_beam_d.png");
+                if (!System.IO.File.Exists(path)) return null;
+                Texture2D source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                bool read = ImageConversion.LoadImage(source, System.IO.File.ReadAllBytes(path), false);
+                Color32[] stone = read ? source.GetPixels32() : null;
+                int sw = source.width, sh = source.height;
+                UnityEngine.Object.Destroy(source);
+                if (stone == null || stone.Length != sw * sh) return null;
+                const int Steps = 160;
+                const float Span = 0.2f;
+                float[] arcAt = new float[Steps + 1], depthAt = new float[Steps + 1];
+                Color32[] px = new Color32[2 * TileW * TileRows];
+                for (int tile = 0; tile < 2; tile++)
+                {
+                    bool back = tile == 1;
+                    float s0 = back ? 2f * w + 2f * d : 0f;
+                    for (int row = 0; row < TileRows; row++)
+                    {
+                        float y = PortcullisPiece.LeverY - TileH + (row + 0.5f) / TileRows * 2f * TileH;
+                        int course = Mathf.Clamp(Mathf.FloorToInt(y / band), 0, courses - 1);
+                        int sy = Mathf.Clamp(Mathf.FloorToInt(Front * Mathf.Clamp01((y - course * band) / band) * sh), 0, sh - 1);
+                        for (int n = 0; n <= Steps; n++)
+                        {
+                            // c runs along the face's "right": -x on the front, +x on the back.
+                            float c = -Span + 2f * Span * n / Steps;
+                            depthAt[n] = Slit(new Vector3(back ? c : -c, y, back ? -d : d), true, 0f);
+                            float fall = n > 0 ? depthAt[n] - depthAt[n - 1] : 0f, step = 2f * Span / Steps;
+                            arcAt[n] = n > 0 ? arcAt[n - 1] + Mathf.Sqrt(step * step + fall * fall) : 0f;
+                        }
+                        float middle = arcAt[Steps / 2];
+                        int at = 0;
+                        for (int col = 0; col < TileW; col++)
+                        {
+                            float along = -TileA + (col + 0.5f) / TileW * 2f * TileA;
+                            while (at < Steps && arcAt[at] - middle < along) at++;
+                            float u = (s0 + w + along) * k + (course % 2 == 1 ? 0.5f : 0f);
+                            int sx = Mathf.Clamp(Mathf.FloorToInt((u - Mathf.Floor(u)) * sw), 0, sw - 1);
+                            float deep = Mathf.Clamp01(depthAt[at] / SlitDepth), f = 1f - SlotShade * deep * deep * (3f - 2f * deep);
+                            Color32 from = stone[sy * sw + sx];
+                            px[row * 2 * TileW + tile * TileW + col] = new Color32((byte)(from.r * f), (byte)(from.g * f), (byte)(from.b * f), 255);
+                        }
+                    }
+                }
+                Texture2D baked = new Texture2D(2 * TileW, TileRows, TextureFormat.RGBA32, true) { name = "valgrind_slot", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+                baked.SetPixels32(px);
+                baked.Apply(true, true);
+                return baked;
+            }
+            Texture2D slotTexture = SwagPieces.LintelStone ? Bake() : null;
+            if (slotTexture)
+            {
+                slotStone = new Material(SwagPieces.LintelStone) { name = "potato_valgrind_slot" };
+                slotStone.SetTexture("_MainTex", slotTexture);
+                // The face's bump map is laid out for the face, not for the slot's tile.
+                if (slotStone.HasProperty("_BumpMap")) slotStone.SetTexture("_BumpMap", null);
+            }
+            slotTile = 0;
             Side(new Vector3(w, 0f, d), new Vector3(-2f * w, 0f, 0f), 0f, 0.02f);
+            slotTile = -1;
             Side(new Vector3(-w, 0f, d), new Vector3(0f, 0f, -2f * d), 2f * w, Cell);
+            slotTile = 1;
             Side(new Vector3(-w, 0f, -d), new Vector3(2f * w, 0f, 0f), 2f * w + 2f * d, 0.02f);
+            slotTile = -1;
             Side(new Vector3(w, 0f, -d), new Vector3(0f, 0f, 2f * d), 4f * w + 2f * d, Cell);
             // Top (up x right = +y) and underside (-y).
             Face(new Vector3(-w, h, -d), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, 2f * d), Cell, courses - 1, CapUV);
@@ -723,7 +837,9 @@ namespace PotatoWright
             Mesh mesh = new Mesh { name = "valgrind_pillar_built", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
+            mesh.subMeshCount = slotTri.Count > 0 ? 2 : 1;
             mesh.SetTriangles(tri, 0);
+            if (slotTri.Count > 0) mesh.SetTriangles(slotTri, 1);
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
@@ -731,7 +847,9 @@ namespace PotatoWright
             go.layer = parent.layer;
             go.transform.SetParent(parent.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = SwagPieces.LintelStone;
+            MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+            if (slotTri.Count > 0) renderer.sharedMaterials = new[] { SwagPieces.LintelStone, slotStone };
+            else renderer.sharedMaterial = SwagPieces.LintelStone;
         }
 
 
