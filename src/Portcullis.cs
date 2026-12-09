@@ -27,7 +27,6 @@ namespace PotatoWright
         // Whole metres, like the game's stone (the user, 2026-12-07: the height "is off" next to stone building): the
         // models are stretched from their own 3.576 m and 1.756 m to 4 m and 2 m.
         internal const float PillarW = 1f, PillarH = 4f, PillarD = 1f;
-        internal const float PillarModelH = 3.576f, PillarModelD = 0.982f;
         internal const float BlockH = 2f, BlockD = PillarD;
         internal const float SectionW = 2f, PassHeight = PillarH;
         internal const float Height = PillarH + BlockH;
@@ -116,14 +115,11 @@ namespace PotatoWright
         {
             CustomPiece custom = Start(PillarName, "piece_potatowright_valgrind_pillar", new[] { new RequirementConfig("Stone", 12, 0, true) }, out GameObject prefab);
             if (custom == null) return;
-            Mesh mesh = Assets.LoadMesh("valgrind_pillar");
-            if (!mesh) return;
             GameObject body = Body(prefab, PillarH);
             Collider(body, new Vector3(0f, PillarH / 2f, 0f), new Vector3(PillarW, PillarH, PillarD));
-            // A Meshy model of big rough stones (the user, 2026-12-05: the old textures were "very broken" and the game's
-            // own block "terrible"; "Small brickwork won't really match"), slimmed to 9k triangles with a 2048 bake.
-            Model(body, "model", mesh, new PieceLook("valgrind_pillar", PillarTone, 0f, "ironchest", null, 0f).Material, Vector3.zero,
-                new Vector3(1f, PillarH / PillarModelH, PillarD / PillarModelD));
+            // Built from the lintel's own stone strip and relief, so pillar and lintel are one stone (the user, 2026-12-08:
+            // the Meshy pillar and the lintel were "different stone"; "match each other").
+            Swag.PillarLook(body);
             Box(prefab, PillarW, PillarH, PillarD, 0f);
             Snap(prefab, Vector3.zero);
             Snap(prefab, new Vector3(0f, PillarH, 0f));

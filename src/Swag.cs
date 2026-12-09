@@ -595,6 +595,126 @@ namespace PotatoWright
             }
         }
 
+        // The Valgrind pillar, built like the lintel from the same stone strip and relief so the two are one stone (the user,
+        // 2026-12-08: "They are different stone" ... "Either match vanilla or match each other"): a 1 x 4 x 1 m box with
+        // rounded worn edges, the strip wrapped once round it in two 2 m courses (the upper one turned half way round so
+        // the joints don't line up), and a lever slit down the middle of the front and the back.
+        internal static void PillarLook(GameObject parent)
+        {
+            const float Front = 0.639344f, EdgeR = 0.09f, Cell = 0.04f;
+            float w = PortcullisPiece.PillarW / 2f, d = PortcullisPiece.PillarD / 2f, h = PortcullisPiece.PillarH, band = PortcullisPiece.BlockH;
+            float per = 4f * w + 4f * d, k = 1f / per;
+            if (!SwagPieces.LintelStone) SwagPieces.LintelStone = new PieceLook("valgrind_beam", PortcullisPiece.BlockTone, 0f, "ironchest", null, 0f).Material;
+            float[,] relief = LintelRelief();
+            List<Vector3> v = new List<Vector3>();
+            List<Vector2> uv = new List<Vector2>();
+            List<int> tri = new List<int>(), dark = new List<int>();
+            List<bool> inSlit = new List<bool>();
+            Vector3 lo = new Vector3(-w + EdgeR, EdgeR, -d + EdgeR), hi = new Vector3(w - EdgeR, h - EdgeR, d - EdgeR);
+            Vector3 Round(Vector3 p, out Vector3 n)
+            {
+                Vector3 q = Vector3.Max(lo, Vector3.Min(hi, p));
+                Vector3 dd = p - q;
+                n = dd.sqrMagnitude > 1e-10f ? dd.normalized : Vector3.up;
+                float wear = (Mathf.PerlinNoise(p.x * 3.1f + p.z * 2.3f + 11f, p.y * 2.7f + p.z * 1.3f) - 0.5f) * 0.05f;
+                float out_ = Mathf.Min(EdgeR, dd.magnitude);
+                float edgeAmount = 1f - Mathf.Clamp01((dd.magnitude > 1e-5f ? Mathf.Max(Mathf.Abs(dd.x), Mathf.Max(Mathf.Abs(dd.y), Mathf.Abs(dd.z))) / dd.magnitude : 1f) * 1.02f - 0.02f);
+                return q + n * (out_ - Mathf.Max(0f, wear) * Mathf.Clamp01(edgeAmount * 4f));
+            }
+            // Place round the outline (from the front face's left corner, anticlockwise seen from above) of the side nearest p.
+            float Around(Vector3 p, out float e, out bool frontBack)
+            {
+                float dzp = d - p.z, dxp = w - p.x, dzn = p.z + d, dxn = p.x + w;
+                e = Mathf.Min(Mathf.Min(dxp, dxn), Mathf.Min(dzp, dzn));
+                frontBack = e == dzp || e == dzn;
+                if (e == dzp) return p.x + w;
+                if (e == dxp) return 2f * w + (d - p.z);
+                if (e == dzn) return 2f * w + 2f * d + (w - p.x);
+                return 4f * w + 2f * d + (p.z + d);
+            }
+            float Strip(float s, float y, out float t)
+            {
+                int b = Mathf.Clamp(Mathf.FloorToInt(y / band), 0, Mathf.CeilToInt(h / band) - 1);
+                t = Mathf.Clamp01(y / band - b);
+                return s * k + (b % 2 == 1 ? 0.5f : 0f);
+            }
+            // The lever slit: 16 cm wide, 30 cm deep (the lever's pivot sits 14 cm in), from 30 cm above the foot to 30 cm under
+        // the top, with steep sides; drawn darker, like a deep shadowed slot.
+            float Slit(Vector3 p, bool frontBack, float e)
+            {
+                if (!frontBack) return 0f;
+                float across = Mathf.Abs(p.x), along = Mathf.Min(p.y - 0.3f, h - 0.3f - p.y);
+                float side = Mathf.Clamp01((0.12f - across) / 0.04f), end = Mathf.Clamp01(along / 0.04f), face = Mathf.Clamp01(1f - e / 0.01f);
+                return 0.3f * side * end * face;
+            }
+            float Depth(Vector3 p)
+            {
+                float s = Around(p, out float e, out bool fb);
+                float f = Mathf.Clamp01(1f - Mathf.Max(0f, e) / 0.15f);
+                float r = relief != null ? Relief(relief, Strip(s, p.y, out float t), t) * f * f * (3f - 2f * f) : 0f;
+                return Mathf.Max(r, Slit(p, fb, e));
+            }
+            void Face(Vector3 a, Vector3 right, Vector3 up, System.Func<Vector3, Vector2> uvAt)
+            {
+                float lu = right.magnitude, lv = up.magnitude;
+                int nu = Mathf.Max(2, Mathf.CeilToInt(lu / Cell)), nv = Mathf.Max(2, Mathf.CeilToInt(lv / Cell));
+                int i0 = v.Count;
+                for (int j = 0; j <= nv; j++)
+                {
+                    for (int i = 0; i <= nu; i++)
+                    {
+                        Vector3 box = a + right * ((float)i / nu) + up * ((float)j / nv);
+                        Vector3 p = Round(box, out Vector3 n);
+                        p -= n * Depth(box);
+                        v.Add(p);
+                        uv.Add(uvAt(box));
+                        float sAt = Around(box, out float eAt, out bool fbAt);
+                        inSlit.Add(Slit(box, fbAt, eAt) > 0.02f);
+                    }
+                }
+                for (int j = 0; j < nv; j++)
+                {
+                    for (int i = 0; i < nu; i++)
+                    {
+                        int q = i0 + j * (nu + 1) + i;
+                        bool slit = inSlit[q] && inSlit[q + 1] && inSlit[q + nu + 1] && inSlit[q + nu + 2];
+                        (slit ? dark : tri).AddRange(new[] { q, q + nu + 1, q + nu + 2, q, q + nu + 2, q + 1 });
+                    }
+                }
+            }
+            Vector2 SideUV(Vector3 box)
+            {
+                float u = Strip(Around(box, out _, out _), box.y, out float t);
+                return new Vector2(u, Front * t);
+            }
+            Vector2 CapUV(Vector3 box) => new Vector2((box.z + d) / 3.384f, Front + (1f - Front) * (box.x + w) / (2f * w));
+            Vector3 up4 = Vector3.up * h;
+            Face(new Vector3(-w, 0f, d), new Vector3(2f * w, 0f, 0f), up4, SideUV);
+            Face(new Vector3(w, 0f, d), new Vector3(0f, 0f, -2f * d), up4, SideUV);
+            Face(new Vector3(w, 0f, -d), new Vector3(-2f * w, 0f, 0f), up4, SideUV);
+            Face(new Vector3(-w, 0f, -d), new Vector3(0f, 0f, 2f * d), up4, SideUV);
+            Face(new Vector3(-w, h, d), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, -2f * d), CapUV);
+            Face(new Vector3(-w, 0f, -d), new Vector3(2f * w, 0f, 0f), new Vector3(0f, 0f, 2f * d), CapUV);
+            Mesh mesh = new Mesh { name = "valgrind_pillar_built", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(tri, 0);
+            mesh.SetTriangles(dark, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            if (!s_slitStone) s_slitStone = new PieceLook("valgrind_beam", PortcullisPiece.BlockTone * 0.45f, 0f, "ironchest", null, 0f).Material;
+            GameObject go = new GameObject("model");
+            go.layer = parent.layer;
+            go.transform.SetParent(parent.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { SwagPieces.LintelStone, s_slitStone };
+        }
+
+        private static Material s_slitStone;
+
+
         private static float[,] s_relief;
         private static bool s_reliefRead;
 
