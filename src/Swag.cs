@@ -604,8 +604,9 @@ namespace PotatoWright
             const float Front = 0.639344f, EdgeR = 0.09f, Cell = 0.04f;
             const float SlitHalfW = 0.1f, SlitHalfH = 0.36f, SlitDepth = 0.1f, SlitMax = 0.125f, SlitSlope = 0.45f;
             // The slot's own small texture: per side a tile this wide (measured along the cut surface) and tall, at the
-            // face's 64 texels a metre; SlotShade is how much darker the stone is at the slot's floor than at its lip.
-            const float TileA = 0.25f, TileH = 0.5f, SlotShade = 0.55f;
+            // face's 64 texels a metre; SlotShade is how much darker the stone is at the slot's floor than at its lip (the user,
+            // 2026-12-08, on 0.55: "Slot looks good, shape wise. Needs to be darker."), reached SlotShadeBy metres down.
+            const float TileA = 0.25f, TileH = 0.5f, SlotShade = 0.74f, SlotShadeBy = 0.07f;
             const int TileW = 32, TileRows = 66;
             float w = PortcullisPiece.PillarW / 2f, d = PortcullisPiece.PillarD / 2f, h = PortcullisPiece.PillarH, band = PortcullisPiece.BlockH;
             float per = 4f * w + 4f * d, k = 1f / per;
@@ -804,7 +805,7 @@ namespace PotatoWright
                             while (at < Steps && arcAt[at] - middle < along) at++;
                             float u = (s0 + w + along) * k + (course % 2 == 1 ? 0.5f : 0f);
                             int sx = Mathf.Clamp(Mathf.FloorToInt((u - Mathf.Floor(u)) * sw), 0, sw - 1);
-                            float deep = Mathf.Clamp01(depthAt[at] / SlitDepth), f = 1f - SlotShade * deep * deep * (3f - 2f * deep);
+                            float deep = Mathf.Clamp01(depthAt[at] / SlotShadeBy), f = 1f - SlotShade * deep * deep * (3f - 2f * deep);
                             Color32 from = stone[sy * sw + sx];
                             px[row * 2 * TileW + tile * TileW + col] = new Color32((byte)(from.r * f), (byte)(from.g * f), (byte)(from.b * f), 255);
                         }
