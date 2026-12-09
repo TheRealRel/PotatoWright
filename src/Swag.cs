@@ -640,9 +640,18 @@ namespace PotatoWright
             float Slit(Vector3 p, bool frontBack, float e)
             {
                 if (!frontBack) return 0f;
-                float across = Mathf.Abs(p.x), along = Mathf.Min(p.y - (PortcullisPiece.LeverY - 0.3f), PortcullisPiece.LeverY + 0.3f - p.y);
-                float side = Mathf.Clamp01((0.1f - across) / 0.02f), end = Mathf.Clamp01(along / 0.04f), face = Mathf.Clamp01(1f - e / 0.01f);
-                return 0.035f * side * end * face;
+                // A chiselled notch, not a painted band (the user, 2026-12-08: "It's just black paint"): its outline wanders
+                // (noise on the width and the ends, a different seed front and back), and its depth eases in from the rim,
+                // so it reads by its own shadow, in the stone's own texture.
+                float seed = p.z > 0f ? 0f : 37f;
+                float half = 0.075f + (Mathf.PerlinNoise(p.y * 6f + seed, seed + 3.1f) - 0.5f) * 0.05f;
+                float top = PortcullisPiece.LeverY + 0.34f + (Mathf.PerlinNoise(p.x * 9f + seed, 5.3f) - 0.5f) * 0.08f;
+                float bottom = PortcullisPiece.LeverY - 0.34f + (Mathf.PerlinNoise(p.x * 9f + seed, 8.7f) - 0.5f) * 0.08f;
+                float across = Mathf.Clamp01((half - Mathf.Abs(p.x)) / 0.035f);
+                float along = Mathf.Clamp01(Mathf.Min(p.y - bottom, top - p.y) / 0.06f);
+                float face = Mathf.Clamp01(1f - e / 0.01f);
+                float a = across * along;
+                return 0.05f * a * a * (3f - 2f * a) * face;
             }
             // Relief of course b at height y (t 0 at the course's foot, 1 at its top); u turned half round on odd courses.
             float CourseRelief(float s, float y, int b, float f)
@@ -682,7 +691,7 @@ namespace PotatoWright
                         v.Add(p);
                         uv.Add(uvAt(box, lu * i / nu));
                         Around(box, out float eAt, out bool fbAt);
-                        inSlit.Add(Slit(box, fbAt, eAt) > 0.002f);
+                        inSlit.Add(false);
                     }
                 }
                 for (int j = 0; j < nv; j++)
