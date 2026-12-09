@@ -598,18 +598,18 @@ namespace PotatoWright
         // The Valgrind pillar, built like the lintel from the same stone strip and relief so the two are one stone (the user,
         // 2026-12-08: "They are different stone" ... "Either match vanilla or match each other"): a 1 x 4 x 1 m box with
         // rounded worn edges, the strip wrapped once round it in two 2 m courses (the upper one turned half way round so
-        // the joints don't line up), and a lever slit down the middle of the front and the back.
+        // the joints don't line up), and a short chiselled slot for the lever on the front and the back.
         internal static void PillarLook(GameObject parent)
         {
             const float Front = 0.639344f, EdgeR = 0.09f, Cell = 0.04f;
+            const float SlitHalfW = 0.095f, SlitHalfH = 0.36f, SlitDepth = 0.065f, SlitMax = 0.065f, SlitSlope = 0.5f;
             float w = PortcullisPiece.PillarW / 2f, d = PortcullisPiece.PillarD / 2f, h = PortcullisPiece.PillarH, band = PortcullisPiece.BlockH;
             float per = 4f * w + 4f * d, k = 1f / per;
             if (!SwagPieces.LintelStone) SwagPieces.LintelStone = new PieceLook("valgrind_beam", PortcullisPiece.BlockTone, 0f, "ironchest", null, 0f).Material;
             float[,] relief = LintelRelief();
             List<Vector3> v = new List<Vector3>();
             List<Vector2> uv = new List<Vector2>();
-            List<int> tri = new List<int>(), dark = new List<int>();
-            List<bool> inSlit = new List<bool>();
+            List<int> tri = new List<int>();
             Vector3 lo = new Vector3(-w + EdgeR, EdgeR, -d + EdgeR), hi = new Vector3(w - EdgeR, h - EdgeR, d - EdgeR);
             Vector3 Round(Vector3 p, out Vector3 n)
             {
@@ -633,25 +633,23 @@ namespace PotatoWright
                 if (e == dzn) return 2f * w + 2f * d + (p.x + w);
                 return 4f * w + 2f * d + (p.z + d);
             }
-            // The lever slit: a dark groove 16 cm wide and 3.5 cm deep (the user, 2026-12-08: "it doesn't need to be so deep, just a
-            // dark mark - the back of the lever shouldn't be visible"; the lever's pivot stays hidden 14 cm in the stone), only round the lever
-            // (60 cm tall, the lever's bar crosses the face 1.71-1.96 m up; a full-height groove read as a painted stripe),
-            // its edges on the front and back grids' lines.
+            // Where the lever comes out of the stone, front and back: a slot chiselled into the face, about 70 cm tall, 6.5 cm
+            // deep, with sloping sides, rounded ends and an outline that wanders and differs front and back. It is the same
+            // stone with its own relief, shaded by the game's light: no dark material (the user, 2026-12-08, on a 30 cm deep
+            // slot: "The texture is stretched inside the slot. it doesn't need to be so deep"; on a straight dark groove: "Why
+            // did you let it become uncanny?", "It's just black paint"). The lever's pivot sits 19 cm in, inside the stone.
+            // Sines, not Mathf.PerlinNoise, so Tools/wright/render_valgrind_built.py draws exactly this shape.
+            float Wobble(float a, float seed) => 0.5f * Mathf.Sin(a * 7.3f + seed) + 0.3f * Mathf.Sin(a * 17.1f + seed * 2.3f) + 0.2f * Mathf.Sin(a * 31.7f + seed * 5.1f);
             float Slit(Vector3 p, bool frontBack, float e)
             {
                 if (!frontBack) return 0f;
-                // A chiselled notch, not a painted band (the user, 2026-12-08: "It's just black paint"): its outline wanders
-                // (noise on the width and the ends, a different seed front and back), and its depth eases in from the rim,
-                // so it reads by its own shadow, in the stone's own texture.
-                float seed = p.z > 0f ? 0f : 37f;
-                float half = 0.075f + (Mathf.PerlinNoise(p.y * 6f + seed, seed + 3.1f) - 0.5f) * 0.05f;
-                float top = PortcullisPiece.LeverY + 0.34f + (Mathf.PerlinNoise(p.x * 9f + seed, 5.3f) - 0.5f) * 0.08f;
-                float bottom = PortcullisPiece.LeverY - 0.34f + (Mathf.PerlinNoise(p.x * 9f + seed, 8.7f) - 0.5f) * 0.08f;
-                float across = Mathf.Clamp01((half - Mathf.Abs(p.x)) / 0.035f);
-                float along = Mathf.Clamp01(Mathf.Min(p.y - bottom, top - p.y) / 0.06f);
-                float face = Mathf.Clamp01(1f - e / 0.01f);
-                float a = across * along;
-                return 0.05f * a * a * (3f - 2f * a) * face;
+                float seed = p.z > 0f ? 1.7f : 4.9f, y = p.y - PortcullisPiece.LeverY;
+                float x = p.x - 0.012f * Wobble(p.y, seed + 3f);
+                float halfW = SlitHalfW + 0.018f * Wobble(p.y * 1.3f, seed), halfH = SlitHalfH + 0.04f * Wobble(p.x * 6f, seed + 1f);
+                float ax = x / halfW, ay = y / halfH;
+                float r = Mathf.Sqrt(ax * ax + ay * ay * ay * ay);
+                float t = Mathf.Clamp01((1f - r) / SlitSlope), face = Mathf.Clamp01(1f - e / 0.01f);
+                return SlitDepth * t * t * (3f - 2f * t) * (1f + 0.12f * Wobble(p.x * 9f + p.y * 4f, seed + 2f)) * face;
             }
             // Relief of course b at height y (t 0 at the course's foot, 1 at its top); u turned half round on odd courses.
             float CourseRelief(float s, float y, int b, float f)
@@ -673,7 +671,9 @@ namespace PotatoWright
                     int lower = Mathf.RoundToInt(seam) - 1;
                     r = Mathf.Min(CourseRelief(s, p.y, lower, f), CourseRelief(s, p.y, lower + 1, f));
                 }
-                return Mathf.Max(r, Slit(p, fb, e));
+                // The slot is cut into the stones' own relief, but never deeper than SlitMax: the lever's wide ring end (from 7 cm in, its
+                // pivot 19 cm in) must stay inside the stone.
+                return Mathf.Max(r, Mathf.Min(r + Slit(p, fb, e), SlitMax));
             }
             // A grid seen from outside (up x right points out, as in LintelLook); uvAt gets the grid point and its offset along right.
             void Face(Vector3 a, Vector3 right, Vector3 up, float cellU, int b, System.Func<Vector3, float, Vector2> uvAt)
@@ -690,8 +690,6 @@ namespace PotatoWright
                         p -= n * Depth(box, b);
                         v.Add(p);
                         uv.Add(uvAt(box, lu * i / nu));
-                        Around(box, out float eAt, out bool fbAt);
-                        inSlit.Add(false);
                     }
                 }
                 for (int j = 0; j < nv; j++)
@@ -699,8 +697,7 @@ namespace PotatoWright
                     for (int i = 0; i < nu; i++)
                     {
                         int q = i0 + j * (nu + 1) + i;
-                        bool slit = inSlit[q] && inSlit[q + 1] && inSlit[q + nu + 1] && inSlit[q + nu + 2];
-                        (slit ? dark : tri).AddRange(new[] { q, q + nu + 1, q + nu + 2, q, q + nu + 2, q + 1 });
+                        tri.AddRange(new[] { q, q + nu + 1, q + nu + 2, q, q + nu + 2, q + 1 });
                     }
                 }
             }
@@ -726,21 +723,17 @@ namespace PotatoWright
             Mesh mesh = new Mesh { name = "valgrind_pillar_built", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
-            mesh.subMeshCount = 2;
             mesh.SetTriangles(tri, 0);
-            mesh.SetTriangles(dark, 1);
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
-            if (!s_slitStone) s_slitStone = new PieceLook("valgrind_beam", PortcullisPiece.BlockTone * 0.45f, 0f, "ironchest", null, 0f).Material;
             GameObject go = new GameObject("model");
             go.layer = parent.layer;
             go.transform.SetParent(parent.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { SwagPieces.LintelStone, s_slitStone };
+            go.AddComponent<MeshRenderer>().sharedMaterial = SwagPieces.LintelStone;
         }
 
-        private static Material s_slitStone;
 
 
         private static float[,] s_relief;

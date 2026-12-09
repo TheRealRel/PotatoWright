@@ -42,7 +42,7 @@ namespace PotatoWright
         // The lever (a Meshy model: iron bar, pivot ring, oak grip) belongs to the pillar (the user: the lever "was attached
         // to the portcullis"): its ring on a pin inside the pillar's slit, the bar out of the slit. It works the nearest
         // portcullis and swings with it: up when the gate is down, down when it is raised.
-        internal const float LeverY = PillarH * 0.46f, LeverZ = FrontFace - 0.14f, LeverUp = -35f, LeverDown = 35f;
+        internal const float LeverY = PillarH * 0.46f, LeverZ = FrontFace - 0.19f, LeverUp = -35f, LeverDown = 35f;
         // Brightness of each model's material. The pillar and lintel textures already carry the game's stone colour (its
         // stone texture times the stone materials' 0.79), so they stay as painted; the two leaves are matched to each other.
         internal const float PillarTone = 1f, BlockTone = 1f, LowTone = 0.9f, HighTone = 1.05f;
