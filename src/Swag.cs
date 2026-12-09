@@ -634,12 +634,13 @@ namespace PotatoWright
                 return 4f * w + 2f * d + (p.z + d);
             }
             // The lever slit: a dark groove 16 cm wide and 3.5 cm deep (the user, 2026-12-08: "it doesn't need to be so deep, just a
-            // dark mark - the back of the lever shouldn't be visible"; the lever's pivot stays hidden 14 cm in the stone), from
-            // 30 cm above the foot to 30 cm under the top, its edges on the front and back grids' lines.
+            // dark mark - the back of the lever shouldn't be visible"; the lever's pivot stays hidden 14 cm in the stone), only round the lever
+            // (60 cm tall, the lever's bar crosses the face 1.71-1.96 m up; a full-height groove read as a painted stripe),
+            // its edges on the front and back grids' lines.
             float Slit(Vector3 p, bool frontBack, float e)
             {
                 if (!frontBack) return 0f;
-                float across = Mathf.Abs(p.x), along = Mathf.Min(p.y - 0.3f, h - 0.3f - p.y);
+                float across = Mathf.Abs(p.x), along = Mathf.Min(p.y - (PortcullisPiece.LeverY - 0.3f), PortcullisPiece.LeverY + 0.3f - p.y);
                 float side = Mathf.Clamp01((0.1f - across) / 0.02f), end = Mathf.Clamp01(along / 0.04f), face = Mathf.Clamp01(1f - e / 0.01f);
                 return 0.035f * side * end * face;
             }
